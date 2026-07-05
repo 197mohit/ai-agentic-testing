@@ -1,0 +1,20 @@
+# java-api-index.yaml — ads (pg2_settlements_automation)
+# Paths relative to test-automation/src/main/java
+
+helper_classes:
+  - com/paytm/core/reporting/Reporter.java
+  - com/paytm/core/grpc/GrpcRequest.java
+
+api_classes: []
+
+dto_classes: []
+
+shared_classes:
+  - com/paytm/core/merchantDTO/DTOMerchant.java
+  - com/paytm/core/utils/PollingPredicate.java
+
+autumn_classes: []
+
+minimal:
+  helper_classes:
+    - com/paytm/core/reporting/Reporter.java

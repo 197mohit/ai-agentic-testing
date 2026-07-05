@@ -1,0 +1,12 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: PG2 automation uses its own TestNG base under com.paytm.core, not pgp_automation.
+    message: Follow com.scripts.Affordability.discoveryService test patterns.
+
+  - token: "OrderFactory"
+    reason: PG checkout types are not on pg2_settlements_automation classpath.
+    message: Use pg2 payment adapter / theia API helpers under com.paytm.pg2api.*
+
+  - token: "new TxnStatus("
+    reason: TxnStatus is pgp_automation-specific.
+    message: Use pg2 settlement or affordability API wrappers for status checks.

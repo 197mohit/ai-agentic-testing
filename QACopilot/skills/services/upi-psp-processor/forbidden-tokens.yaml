@@ -1,0 +1,163 @@
+# forbidden-tokens.yaml — upi-psp-processor
+#
+# Scanner reads: token (required), apply_if_also_present, except_if_also_present,
+#                except_if_also_present_any.
+# Fields pattern/message/fix are documentation only.
+# Global forbidden tokens live in test_impl_agent.py.
+
+forbidden:
+
+  - id: WRONG_CALLBACK_PATH
+    token: '"/instaproxy/bankresponse/PTYBLI'
+    reason: >
+      PTYBLI path is for PPBL push flows only. Axis Bank → /AXIF/UPI/RESPONSE,
+      YES Bank → ExternalOrderPay API. Do not mix bank codes with wrong callback paths.
+    message: >
+      PTYBLI bank response path is for PPBL (Paytm Bank) push flows, not Axis/YES bank callbacks.
+    fix: |
+      // WRONG: mixing PTYBLI path with Axis Bank tests
+      String callBackUrl = PGP_HOST + "/instaproxy/bankresponse/PTYBLI/UPI/RESPONSE";
+
+      // CORRECT for Axis Bank SQR:
+      String callBackUrl = com.paytm.utils.merchant.Constants.PGP_HOST
+          + "/instaproxy/bankresponse/AXIF/UPI/RESPONSE";
+
+  - id: STATIC_ORDER_ID_IN_LOOP
+    token: 'String orderId = "TEST_ORDER'
+    reason: >
+      Hardcoded orderId causes duplicate order errors in parallel test runs.
+      Always use CommonHelpers.generateOrderId().
+    message: >
+      Hardcoded orderId in UPI PSP tests causes duplicate order errors when tests run in parallel.
+    fix: |
+      // WRONG:
+      String orderId = "TEST_ORDER_123";
+
+      // CORRECT:
+      String orderId = CommonHelpers.generateOrderId();
+
+  - id: ESN_SAME_AS_ORDER_ID
+    token: ".setExternalSerialNo(orderId)"
+    reason: >
+      ESN is NOT orderId. ESN comes from StaticQrUpiPSPResponse body.
+      For Axis Bank mock flows, ESN is the 18-digit RRN from bankTxnId().
+    message: >
+      ExternalSerialNo (ESN) is NOT the same as orderId for Axis Bank 3P SQR flows.
+    fix: |
+      // WRONG:
+      dto.setExternalSerialNo(orderId);
+
+      // CORRECT:
+      dto.setExternalSerialNo(staticQrUpiPSPResponse.getBody().getExternalSerialNo());
+
+  - id: WRONG_RESULTCODE_ASSERT
+    token: 'equalTo("ACCEPTED_SUCCESS")'
+    apply_if_also_present: "UpiPspProcessor"
+    reason: >
+      UpiPspProcessor (PPBL flow) returns resultCode "SUCCESS", not "ACCEPTED_SUCCESS".
+      "ACCEPTED_SUCCESS" is for ExternalOrderPay (3P SQR bank callbacks) only.
+    message: >
+      UpiPspProcessor PPBL flow returns "SUCCESS", not "ACCEPTED_SUCCESS".
+    fix: |
+      // WRONG for UpiPspProcessor (PPBL):
+      .body("body.resultCode", Matchers.equalTo("ACCEPTED_SUCCESS"))
+
+      // CORRECT for UpiPspProcessor (PPBL):
+      .body("body.resultCode", Matchers.equalToIgnoringCase("SUCCESS"))
+
+      // CORRECT for ExternalOrderPay (3P SQR):
+      Assertions.assertThat(jsonPath.getString("body.resultCode")).isEqualTo("ACCEPTED_SUCCESS");
+
+  # ── PPI Wallet specific forbidden tokens (PG-4737) ───────────────────────
+
+  - id: PPI_WALLET_FPO_WRONG_STRING
+    token: '.contains("PPI_WALLET")'
+    apply_if_also_present: "upiSubTypeMerchantEligibility"
+    reason: >
+      FPO upiSubTypeMerchantEligibility contains "UPI_PPIWALLET" not "PPI_WALLET".
+      "PPI_WALLET" is the request-side payerPaymentInstrument value — different field.
+    message: >
+      upiSubTypeMerchantEligibility assertion must use "UPI_PPIWALLET", not "PPI_WALLET".
+    fix: |
+      // WRONG:
+      Assertions.assertThat(fpoJson.getString("body.upiSubTypeMerchantEligibility")).contains("PPI_WALLET");
+
+      // CORRECT:
+      Assertions.assertThat(fpoJson.getString("body.upiSubTypeMerchantEligibility")).contains("UPI_PPIWALLET");
+
+  - id: PPI_WALLET_WRONG_MERCHANT
+    token: "MerchantType.PGOnly"
+    apply_if_also_present: "PPI_WALLET"
+    reason: >
+      PPI Wallet tests require UPIPPI_WALLET_* merchant types, not PGOnly.
+      Wrong merchant → feature flag not enabled → silent test failure.
+    message: >
+      PPI Wallet tests need UPIPPI_WALLET_* merchant, not PGOnly.
+    fix: |
+      // WRONG:
+      Constants.MerchantType merchant = Constants.MerchantType.PGOnly;
+
+      // CORRECT for PPI wallet enabled:
+      Constants.MerchantType merchant = Constants.MerchantType.UPIPPI_WALLET_ENABLED_MID;
+
+  - id: PPI_WALLET_WRONG_USER_LABEL
+    token: "Label.BASIC"
+    apply_if_also_present: "PPI_WALLET"
+    reason: >
+      PPI Wallet tests require Label.UPIPG2FF4JCONFIGUSER. BASIC user is not
+      configured for PPI wallet eligibility checks.
+    message: >
+      PPI Wallet tests: Label.BASIC forbidden — use Label.UPIPG2FF4JCONFIGUSER.
+    fix: |
+      // WRONG:
+      User user = userManager.getForRead(Label.BASIC);
+
+      // CORRECT:
+      User user = userManager.getForRead(Label.UPIPG2FF4JCONFIGUSER);
+
+  - id: BANKFORM_IN_NONREQAUTH
+    token: "getBankForm().getPageType()"
+    apply_if_also_present: "COTP"
+    reason: >
+      Non-ReqAuth (PPBL/COTP) flow has no bank redirect — getBankForm() will be null.
+      bankForm assertions only valid for reqauth (Axis/YES Bank 3P SQR) tests.
+    message: >
+      Non-ReqAuth COTP tests mein getBankForm() assertions nahi honi chahiye.
+    fix: |
+      // WRONG for non-reqauth:
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getPageType()).isEqualTo("redirect");
+
+      // CORRECT for non-reqauth:
+      Assertions.assertThat(ptcResponse.getBody().getResultInfo().getResultStatus()).isEqualTo("S");
+
+  - id: PAYTMWALLET_VPA_WRONG
+    token: '.setPayerAccount("9759417329@paytm")'
+    reason: >
+      PPI wallet VPA is @paytmwallet, not @paytm. Wrong VPA → transaction not eligible
+      for PPI wallet flow.
+    message: >
+      PPI wallet VPA must be @paytmwallet — @paytm (without 'wallet') is wrong.
+    fix: |
+      // WRONG:
+      .setPayerAccount("9759417329@paytm")
+
+      // CORRECT:
+      .setPayerAccount("9759417329@paytmwallet")
+
+  - id: MISSING_EXECUTE_UNTIL_NOT_PENDING
+    token: "txnStatus.validateStatus"
+    except_if_also_present: "executeUntilNotPending"
+    reason: >
+      TxnStatus must call executeUntilNotPending() before any validate* call.
+      UPI PSP transactions are async — immediate check sees PENDING → flaky test.
+    message: >
+      TxnStatus.validateStatus se pehle executeUntilNotPending() call karo.
+    fix: |
+      // WRONG:
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.validateStatus("TXN_SUCCESS"); // PENDING race condition!
+
+      // CORRECT:
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();

@@ -1,0 +1,49 @@
+# QACopilot — Python dependencies
+# Full env (recommended):  cd QACopilot && pip install -r requirements.txt
+# Gemini only:             pip install "google-genai>=1.0.0"
+# Keep in sync with: platform/requirements.txt (same pins; platform file is for cd platform installs)
+
+# ── Kafka workers (Phase 3) ───────────────────────────────────────────────────
+confluent-kafka>=2.4.0     # Kafka producer/consumer (needs Kafka running: docker run -p 9092:9092 apache/kafka:3.7.0)
+filelock>=3.13.0         # MemoryWorker + pgp git lock
+
+# ── Orchestrator (Phase 2) ────────────────────────────────────────────────────
+fastapi>=0.115.0           # REST API for workflow orchestrator (python main.py serve)
+uvicorn[standard]>=0.30.0  # ASGI server for FastAPI
+pydantic>=2.0.0            # Request/response models (BaseModel, Field) — also a FastAPI dep
+
+# ── Core CLI ──────────────────────────────────────────────────────────────────
+typer>=0.12.0           # CLI framework (python main.py <command>)
+pyyaml>=6.0.1           # configs/services.yaml, integrations.yaml, llm.yaml
+requests>=2.32.0        # Jira REST API v3 (JiraClient), Bitbucket PR client
+httpx>=0.27.0           # Ollama provider + async HTTP
+
+# ── Environment / secrets ─────────────────────────────────────────────────────
+python-dotenv>=1.0.0    # Loads .env (JIRA_TOKEN, API keys, PGP_AUTOMATION_ROOT)
+
+# ── LLM providers (all listed here so `pip install -r requirements.txt` pulls them;
+#    use `pip install anthropic|openai|google-genai` alone if you only need one) ─
+anthropic>=0.40.0       # Claude API — ANTHROPIC_API_KEY  |  pip install "anthropic>=0.40.0"
+openai>=2.0.0           # OpenAI — OPENAI_API_KEY  |  pip install "openai>=2.0.0"
+google-genai>=1.0.0     # Gemini — GEMINI_API_KEY + `--llm gemini`  |  pip install "google-genai>=1.0.0"
+# Ollama: uses httpx above; no extra package needed — run Ollama server locally
+#
+# Cursor Auto (cursor_first chain): optional Node bridge — not a Python package
+#   export CURSOR_API_KEY=...   # from cursor.com/settings
+#   cd QACopilot && npm run install:cursor   # @cursor/sdk + sqlite3 bindings
+#   npm run verify:cursor                  # import + bridge syntax check
+#   If sqlite3 prebuild fails (corporate SSL): scripts/install-cursor-bridge.sh retries automatically
+#   QACOPILOT_LLM_CHAIN=cursor_only    # default in configs/llm-routing.yaml (cursor_first for compile_repair)
+#   QACOPILOT_EXECUTION_MODE=ci        # uses claude_only chain (skips cursor_auto)
+
+# ── Phase 1: Retrieval layer ──────────────────────────────────────────────────
+# All retrieval deps are optional — the system degrades gracefully without them.
+elasticsearch>=8.0.0,<8.14.0  # ES client — cap at 8.14: 8.14+ sends compatible-with=9 header that ES 8.x rejects
+# sentence-transformers: local embeddings (all-MiniLM-L6-v2, 384 dims — matches ES indices)
+# First install pulls torch (~500MB). Omit to keep TF-IDF fallback in embedder.py.
+sentence-transformers>=2.7.0
+
+# ── Standard library used (no install needed) ─────────────────────────────────
+# concurrent.futures  — LLM call timeout in DiffWorker (stdlib, Python 3.2+)
+# sqlite3             — orchestrator state DB (stdlib)
+# threading           — consumer threads, semaphores (stdlib)

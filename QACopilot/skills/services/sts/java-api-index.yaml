@@ -1,0 +1,21 @@
+# java-api-index.yaml — sts (pg2_settlements_automation)
+
+api_classes:
+  - com/paytm/pg2api/sts/FundTransfer.java
+  - com/paytm/pg2api/sts/CallBack.java
+  - com/paytm/pg2api/sts/CallBackAxis.java
+  - com/paytm/pg2api/sts/RoutingService.java
+  - com/paytm/pg2api/sts/addPriorityRuleMapping.java
+
+helper_classes:
+  - com/paytm/core/reporting/Reporter.java
+
+shared_classes: []
+dto_classes: []
+autumn_classes: []
+
+minimal:
+  api_classes:
+    - com/paytm/pg2api/sts/FundTransfer.java
+  helper_classes:
+    - com/paytm/core/reporting/Reporter.java

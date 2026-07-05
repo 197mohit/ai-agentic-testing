@@ -1,0 +1,34 @@
+# Declarative validation rules merged into CodeValidator when providers match.
+# Rules are HARD failures → TestImplAgent falls back to stub (same as other validator errors).
+
+version: 1
+
+rules:
+  - id: bankresponse_no_strict_http_200
+    description: BankResponse-style callbacks often return 302 redirects — forbid bare isEqualTo(200) on HTTP status.
+    applies_when_providers_any:
+      - icici_nb
+      - hdfc_nb
+    applies_when_tokens_any:
+      - BankResponseServiceAPI
+      - postBankResponseGenericBankCode
+      - postBankResponse
+      - postBankResponsePPSLDirect
+    forbid_regex: '(?is)getStatusCode\s*\(\s*\).*?\.isEqualTo\s*\(\s*200\s*\)'
+    message: >
+      BankResponse HTTP assertions must use isIn(200, 302, 500) (or scenario-specific isIn(200, 500))
+      — never bare isEqualTo(200) on getStatusCode().
+
+  - id: nb_paymode_bankresponse_param
+    description: BankResponse callback maps use PAYMENTMODE=NB not NET_BANKING.
+    applies_when_providers_any:
+      - icici_nb
+      - hdfc_nb
+    applies_when_tokens_any:
+      - BankResponseServiceAPI
+      - postBankResponse
+      - postBankResponsePPSLDirect
+      - postBankResponseGenericBankCode
+    forbid_regex: '(?i)params\.put\s*\(\s*"PAYMENTMODE"\s*,\s*"NET_BANKING"\s*\)'
+    message: >
+      For BankResponseService callback params use PAYMENTMODE \"NB\", not \"NET_BANKING\".

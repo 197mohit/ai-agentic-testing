@@ -1,0 +1,32 @@
+# forbidden-tokens.yaml — theia
+#
+# Theia-specific forbidden patterns.
+# Global forbidden tokens live in test_impl_agent.py.
+
+forbidden:
+  - token: "new OrderPay("
+    reason: >
+      OrderPay constructor requires signature computation. Always use
+      OrderPay(MerchantType mid, String orderId, String txnAmount, String paymentMode, String bankCode)
+      — never pass a pre-built body manually. The constructor internally computes checksum and sets signature.
+    except_if_also_present: "Constants.MerchantType"
+
+  - token: ".setBasePath(\"/theia/"
+    reason: >
+      Never hardcode theia paths as strings. Use constants from Constants.NativeAPIResourcePath.*
+      (e.g. NativeAPIResourcePath.THEIA_ORDER_PAY, NativeAPIResourcePath.FETCH_MERCHANT_CONFIG).
+
+  - token: "\"requestTimestamp\": 1616654782342"
+    reason: >
+      Never hardcode timestamp values. Always use System.currentTimeMillis() or
+      Instant.now().toEpochMilli() for requestTimestamp in theia request bodies.
+
+  - token: "\"clientId\": \"PAYTM\""
+    reason: >
+      The clientId should come from config, not be hardcoded. Use
+      Constants or LocalConfig values. Hardcoded "PAYTM" may break if channelId changes.
+
+  - token: "TxnStatusHandlerInternal"
+    reason: >
+      Wrong casing — correct class name is Txnstatushandlerinternal (lowercase 's', 'h', 'i').
+      TxnStatusHandlerInternal does not exist and will cause a compile error.

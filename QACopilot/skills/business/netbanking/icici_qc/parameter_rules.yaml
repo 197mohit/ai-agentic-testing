@@ -1,0 +1,194 @@
+# Parameter Rules — ICICI Quick Checkout NB
+#
+# Har QC flow mein konse params mandatory/optional/conditional hain.
+# Missing mandatory param ka behavior per-mode alag hai — fallback_rules.yaml reference karo.
+#
+# Runtime usage:
+#   QAPlanAgent: param-level negative test cases derive karne ke liye
+#   TestImplAgent: request construction validation ke liye
+#
+# Retrieval keys: SPID, FEDID, TOKEN, TRANID, QC params, mandatory params, REG, SESID, DEVID
+
+domain: netbanking
+subdomain: icici_qc
+artifact: parameter_rules
+version: "1.0"
+retrieval_keys:
+  - SPID
+  - FEDID
+  - TOKEN
+  - TRANID
+  - OTP
+  - REG
+  - SESID
+  - DEVID
+  - CUSTID
+  - QCSTATUS
+  - mandatory params
+  - optional params
+  - param validation
+  - QC params
+
+# ─────────────────────────────────────────────────────────────
+# Registration Request params (QC=Y, REG=N)
+# ─────────────────────────────────────────────────────────────
+
+registration_request:
+  mandatory:
+    MD:     { value: "P", description: "Mode of Operation — always P for payment" }
+    PID:    { max_length: 12, description: "Payee ID" }
+    PRN:    { max_length: 40, description: "Unique payment reference no. — merchant generated" }
+    ITC:    { max_length: 28, description: "Item code / shopping cart no. — unique per txn" }
+    AMT:    { max_length: 18, format: "decimal with 2 points", description: "Transaction amount" }
+    CRN:    { max_length: 3, value: "INR", description: "Currency — only INR allowed" }
+    CG:     { values: [Y, N], description: "CG=Y → BID in response; CG=N → no BID" }
+    QC:     { value: "Y", description: "Must be Y for QC flow. Any other value = normal NB" }
+    REG:    { value: "N", description: "N for first-time registration. Any other value = normal NB" }
+    SPID:   { max_length: 12, description: "Sub-merchant payee ID from ICICI — missing = normal NB" }
+  optional:
+    SESID:  { max_length: 50, description: "Session ID — optional but recommended for security" }
+    DEVID:  { max_length: 50, description: "Device ID — optional" }
+    CUSTID: { max_length: 50, description: "Customer Identifier at merchant side" }
+    ACNO:   { max_length: 12, description: "Account no. — only for brokers/AMC/MFs" }
+    RU:     { format: "URL wrapped in %22", description: "Return URL — must start and end with %22" }
+  missing_mandatory_behavior:
+    otp_bank_page: "Treated as normal shopping mall transaction"
+    otp_merchant_page: "Error returned"
+
+registration_response:
+  always_present: [PRN, ITC, AMT, CRN]
+  success_only: [FEDID, TOKEN]
+  always_present_in_success_and_failure: [QCSTATUS, QCMSG]
+  conditional:
+    BID:  { condition: "CG=Y in request" }
+    ACNO: { condition: "Account validation enabled" }
+  critical_assertion:
+    FEDID:  "ABSENT when QCSTATUS=N"
+    TOKEN:  "ABSENT when QCSTATUS=N"
+
+# ─────────────────────────────────────────────────────────────
+# Subsequent Transaction — OTP on Bank Page
+# ─────────────────────────────────────────────────────────────
+
+subsequent_otp_bank_page_request:
+  mandatory:
+    MD:     { value: "P" }
+    PID:    { max_length: 12 }
+    PRN:    { max_length: 40 }
+    ITC:    { max_length: 28 }
+    AMT:    { max_length: 18 }
+    CRN:    { value: "INR" }
+    CG:     { values: [Y, N] }
+    QC:     { value: "Y" }
+    REG:    { value: "Y", description: "Must be Y for registered user" }
+    FEDID:  { max_length: 20, description: "From registration response" }
+    TOKEN:  { max_length: 20, description: "From registration response" }
+    SPID:   { max_length: 12 }
+  optional:
+    SESID:  { max_length: 50 }
+    DEVID:  { max_length: 50 }
+    CUSTID: { max_length: 50 }
+    ACNO:   { max_length: 12 }
+  validation_failure_behavior:
+    "FEDID/TOKEN invalid": "Silent fallback to normal NB auth screen"
+    "SPID missing": "Silent fallback to normal NB"
+    "QC disabled": "Silent fallback to normal NB"
+
+subsequent_otp_bank_page_response:
+  always_present_in_success_failure: [QCSTATUS, QCMSG]
+  note: "FEDID/TOKEN NOT returned in subsequent payment response"
+
+# ─────────────────────────────────────────────────────────────
+# Subsequent Transaction — OTP on Merchant Page (Step 1: QCO)
+# ─────────────────────────────────────────────────────────────
+
+otp_generation_request:
+  mandatory:
+    MD:     { value: "QCO", max_length: 3 }
+    FEDID:  { max_length: 20 }
+    TOKEN:  { max_length: 20 }
+    SPID:   { max_length: 12 }
+  optional:
+    ACNO:   { max_length: 12 }
+  missing_mandatory_behavior: "Explicit error response — NOT silent fallback"
+
+otp_generation_response:
+  always: [STATUS, MESSAGE, TRANID]
+  optional: [ACC_NUM]
+  fields:
+    STATUS:   { values: [SUCCESS, FAILED] }
+    MESSAGE:  { max_length: 200 }
+    TRANID:   { max_length: 20, note: "Mandatory in response — used in Step 2" }
+    ACC_NUM:  { max_length: 4, note: "Last 4 digits of account no." }
+  critical:
+    TRANID: "Must be captured and used in QCP (Step 2) request"
+
+# ─────────────────────────────────────────────────────────────
+# Subsequent Transaction — OTP on Merchant Page (Step 2: QCP)
+# ─────────────────────────────────────────────────────────────
+
+otp_payment_request:
+  mandatory:
+    MD:     { value: "QCP", max_length: 3 }
+    FEDID:  { max_length: 20 }
+    TOKEN:  { max_length: 20 }
+    TRANID: { max_length: 20, source: "QCO response" }
+    OTP:    { max_length: 6, description: "Customer entered OTP" }
+    SPID:   { max_length: 12 }
+  optional:
+    ACNO:   { max_length: 12 }
+
+otp_payment_response:
+  always: [STATUS, MESSAGE]
+  success_only: [BID]
+  fields:
+    STATUS:  { values: [SUCCESS, FAILED] }
+    MESSAGE: { max_length: 200 }
+    BID:     { max_length: 10, description: "Unique Bank Payment reference no." }
+
+# ─────────────────────────────────────────────────────────────
+# Verification/Tracking Request (MD=V)
+# ─────────────────────────────────────────────────────────────
+
+verification_request:
+  mandatory:
+    MD:       { value: "V" }
+    QC:       { value: "Y" }
+    PID:      { max_length: 12 }
+    PRN:      { max_length: 40 }
+    ITC:      { max_length: 28 }
+    AMT:      { max_length: 18 }
+    CRN:      { value: "INR" }
+    Pmt_Date: { format: "YYYY-MM-DD" }
+
+verification_response:
+  registration_verified:
+    QCSTATUS: "Y"
+    present: [FEDID, TOKEN, BID, QCSTATUS]
+  registration_failed:
+    QCSTATUS: "N"
+    absent: [FEDID, TOKEN]
+  subsequent_payment:
+    present: [FEDID, TOKEN, BID, STATUS]
+
+# ─────────────────────────────────────────────────────────────
+# Param-level test matrix
+# ─────────────────────────────────────────────────────────────
+
+param_test_matrix:
+  registration:
+    - missing SPID → normal NB (not QC registration)
+    - QC=N → normal NB
+    - REG=X (not N) → normal NB
+    - missing FEDID/TOKEN in subsequent (REG=Y) → validation fail → fallback/error
+    - AMT without 2 decimal places → validation
+    - CRN != INR → error
+    - CUSTID > 50 chars → validation
+
+  qco_qcp:
+    - missing SPID in QCO → explicit error
+    - missing FEDID in QCO → explicit error
+    - wrong TRANID in QCP → FAILED
+    - wrong OTP in QCP → FAILED
+    - OTP > 6 chars in QCP → validation error
+    - reuse same TRANID twice → second attempt fails

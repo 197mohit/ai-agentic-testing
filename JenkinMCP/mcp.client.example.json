@@ -1,0 +1,10 @@
+{
+  "_comment": "Optional MCP client snippet — copy paths into your client config. Use start-mcp.sh (no hardcoded machine paths).",
+  "mcpServers": {
+    "jenkins-agent": {
+      "command": "${workspaceFolder}/jenkins-agent/start-mcp.sh",
+      "args": []
+    }
+  },
+  "_sse_note": "For HTTP clients, run: ./jenkins-agent/start-mcp.sh --sse then connect to http://127.0.0.1:9001/sse"
+}

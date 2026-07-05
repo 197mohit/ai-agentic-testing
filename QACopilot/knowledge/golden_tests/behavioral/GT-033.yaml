@@ -1,0 +1,34 @@
+golden_id: GT-033
+rank: 33
+class: scripts.api.UPI.UpiPPIWallet
+method: validateUpiPpiWalletCollectTxn
+domain: UPI
+scenario_type: positive
+lifecycle_steps:
+- Acquire a thread-safe test user bound to label UPIPG2FF4JCONFIGUSER and set transaction
+  amount to 2
+- Initialise a transaction for merchant UPIPPI_WALLET_ENABLED_MID via InitTxn and
+  capture the txnToken
+- Call FetchPaymentOptions using the txnToken to retrieve UPI instrument eligibility
+- Assert FetchPaymentOptions returns success and that UPI_PPIWALLET is present in
+  upiSubTypeMerchantEligibility but absent from upiSubTypeMerchantEligibilityAddnPay
+- Build a ProcessTxnV1Request with PPI_WALLET as the collect instrument (source truncated)
+mandatory_assertions:
+- body.resultInfo.resultStatus == S
+- body.resultInfo.resultCode == 0000
+- body.resultInfo.resultMsg == Success
+- body.upiSubTypeMerchantEligibility contains UPI_PPIWALLET
+- body.upiSubTypeMerchantEligibilityAddnPay does NOT contain UPI_PPIWALLET
+api_classes_used:
+- InitTxnDTO
+- InitTxn
+- FetchPaymentOptionsDTO
+- FetchPaymentOption
+- ProcessTxnV1Request
+providers: []
+merchant_type: UPIPPI_WALLET_ENABLED_MID
+key_insight: UPI_PPIWALLET eligibility is validated against two mutually exclusive
+  buckets — it must appear in upiSubTypeMerchantEligibility (standard flow) but must
+  be explicitly absent from upiSubTypeMerchantEligibilityAddnPay (additional-pay flow),
+  confirming the instrument routing path is correct for PPI Wallet collect transactions.
+extracted_on: 2026-06-06

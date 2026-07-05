@@ -1,0 +1,43 @@
+golden_id: GT-050
+rank: 50
+class: scripts.Native.NativePeon
+method: S2SDataForDLFMerchant_NQH_CC
+domain: Notification
+scenario_type: positive
+lifecycle_steps:
+- Build an InitTxnDTO for DLF_PEON_MERCHANT and call NativeHelpers.Validate_InitTxn
+  to obtain a txnToken
+- Construct a Native OrderDTO targeting DLF_PEON_MERCHANT with CREDIT_CARD pay-method
+  and place the order via checkoutPage.createNativeOrder
+- Wait for the ResponsePage to fully load after order submission
+- Poll TxnStatus (executeUntilNotPending) to confirm the transaction leaves pending
+  state
+- Assert all mandatory S2S/Peon response fields on ResponsePage using chained validators
+  and assertAll
+mandatory_assertions:
+- 'bankTxnId: NON_EMPTY'
+- 'currency: INR'
+- 'mid: matches initTxnDTO body MID'
+- 'orderId: matches initTxnDTO orderFromBody'
+- 'paymentMode: DC'
+- 'respCode: 01'
+- 'respMsg: Txn Success'
+- 'status: TXN_SUCCESS'
+- 'txnAmount: matches initTxnDTO txnAmount (2-decimal formatted)'
+- 'txnDate: today''s date'
+- 'txnId: NON_EMPTY'
+- 'gatewayName: HDFC'
+api_classes_used:
+- InitTxnDTO
+- InitTxnDTO.Builder
+- OrderFactory.Native
+- TxnStatus
+providers:
+- HDFC
+merchant_type: DLF_PEON_MERCHANT
+key_insight: Although the order is created with PayMethodType.CREDIT_CARD, the S2S
+  response is asserted with paymentMode 'DC' (Debit Card), indicating that DLF_PEON_MERCHANT's
+  gateway routing maps CC instruments to a DC mode code; the NQH pod-log S2S validation
+  is present but fully commented out, leaving notification-queue verification as a
+  known gap.
+extracted_on: 2026-06-06

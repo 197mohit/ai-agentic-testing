@@ -1,0 +1,34 @@
+golden_id: GT-046
+rank: 46
+class: scripts.GuestCheckout.GuestCheckoutNative
+method: verifySuccessTxnforValidateHavingAmexAndPTCHavinCOFTOfSameCard
+domain: SavedCard
+scenario_type: positive
+lifecycle_steps:
+- Acquire a BASIC user via userManager and generate a fresh orderId for the transaction
+- Build an ApiV1Tenure request filtered to AMEX CREDIT_CARD with price=1100 and subventionAmount=1100
+  under SIMPLIFIED_OFFERS merchant
+- Execute the tenure API and soft-assert that resultStatus equals 'S'; extract planId,
+  pgPlanId, and offerId from the response
+- Construct a COFT card-token payload carrying the Amex token number, tokenExpiry,
+  and TAVV cryptogram
+- Submit the payment transaction (PTC) using the COFT token of the same Amex card
+  along with the resolved EMI plan details
+- Assert overall transaction success status and validate callback/txn response fields
+mandatory_assertions:
+- body.resultInfo.resultStatus equals 'S' (tenure API response)
+- softAssertions.assertAll() — all collected soft assertions must pass
+api_classes_used:
+- ApiV1TenureRequest
+- ApiV1Tenure
+- Filters
+- PaymentDTO
+- SoftAssertions
+providers:
+- AMEX
+merchant_type: SIMPLIFIED_OFFERS
+key_insight: 'The test cross-validates two distinct flows on the same Amex card: EMI
+  tenure lookup uses the raw card number while the actual payment uses its COFT tokenized
+  equivalent, ensuring the framework correctly maps a tokenized card back to an eligible
+  EMI plan.'
+extracted_on: 2026-06-06

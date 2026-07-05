@@ -1,0 +1,21 @@
+# HDFC Net Banking — reference provider for cross-bank pattern adaptation.
+
+id: hdfc_nb
+family: netbanking
+title: HDFC Net Banking
+priority: 25
+match_services:
+  - insta
+match_keywords:
+  - HDFC
+  - HDFC NB
+reference_classes_for_examples:
+  - InstaproxyValidation
+  - BankResponseServiceCoverageTest
+prompt_body: |
+  ## PROVIDER PACK: HDFC NET BANKING
+
+  Use as **structure reference** when ICICI-specific constants differ but flow is the same (InitTxn → ProcessTxnV1 → ResponsePage → TxnStatus → optional logs).
+
+  - Replace HDFC bank constants with ICICI / ICICINB / Gateway.ICICI per insta service cookbook.
+  - Keep BankResponse callback assertion pattern: `isIn(200, 302, 500)` for generic bankcode posts.

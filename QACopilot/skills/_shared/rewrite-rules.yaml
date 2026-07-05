@@ -1,0 +1,91 @@
+# skills/_shared/rewrite-rules.yaml
+# Deterministic wrong-token → correct-token substitutions applied by rewrite_llm_body()
+# BEFORE the forbidden-token check. Each rule here avoids one full LLM retry.
+#
+# Format:
+#   - wrong: "<exact string to replace>"
+#     correct: "<replacement string>"
+#     reason: "<why — optional but helpful>"
+#
+# Rules are applied in order — put more specific patterns before broader ones
+# to avoid double-substitution (e.g. setCardCvv before setCvv).
+#
+# To add a new rule: just add an entry here. No Python code change needed.
+# Service-specific rules: add a rewrite_rules: section in
+#   skills/services/{service}/java-api-index.yaml
+
+rewrite_rules:
+
+  # ── OrderFactory / OrderDTO wrong method names ────────────────────────────
+  - wrong: "setTxnAmount("
+    correct: "setTXN_AMOUNT("
+    reason: "OrderFactory uses uppercase SNAKE_CASE setter"
+
+  - wrong: "orderDTO.getTheme()"
+    correct: "orderDTO.getTHEME()"
+    reason: "OrderDTO getter is getTHEME() not getTheme()"
+
+  - wrong: ".setInvoiceNo("
+    correct: ".setMERC_UNQ_REF("
+    reason: "No setInvoiceNo on OrderDTO; use setMERC_UNQ_REF for unique merchant ref"
+
+  # ── PaymentDTO wrong setters — most specific first ────────────────────────
+  - wrong: ".setCardCVV("
+    correct: ".setCvvNumber("
+    reason: "PaymentDTO uses setCvvNumber not setCardCVV"
+
+  - wrong: ".setCardCvv("
+    correct: ".setCvvNumber("
+    reason: "PaymentDTO uses setCvvNumber not setCardCvv"
+
+  - wrong: ".setCvv("
+    correct: ".setCvvNumber("
+    reason: "PaymentDTO uses setCvvNumber not setCvv — safe: won't match setCvvNumber("
+
+  - wrong: ".setCardNumber("
+    correct: ".setCreditCardNumber("
+    reason: "PaymentDTO uses setCreditCardNumber not setCardNumber"
+
+  - wrong: ".setCardNo("
+    correct: ".setCreditCardNumber("
+    reason: "PaymentDTO uses setCreditCardNumber not setCardNo"
+
+  - wrong: ".setExpiryMonth("
+    correct: ".setExpMonth("
+    reason: "PaymentDTO uses setExpMonth not setExpiryMonth"
+
+  - wrong: ".setExpiryYear("
+    correct: ".setExpYear("
+    reason: "PaymentDTO uses setExpYear not setExpiryYear"
+
+  # ── SoftAssertions wrong class name ───────────────────────────────────────
+  - wrong: "new SoftAssertion()"
+    correct: "new SoftAssertions()"
+    reason: "AssertJ class is SoftAssertions (plural)"
+
+  # ── Wrong import packages ─────────────────────────────────────────────────
+  - wrong: "import com.paytm.apphelpers.Reporter"
+    correct: "import com.paytm.framework.reporting.Reporter"
+    reason: "Reporter moved to framework.reporting package"
+
+  # ── UI / CheckoutJS — wrong fully-qualified DriverManager package ─────────
+  - wrong: "com.paytm.framework.driver.DriverManager"
+    correct: "com.paytm.framework.core.DriverManager"
+    reason: "DriverManager is in framework.core, not framework.driver"
+
+  - wrong: "com.paytm.framework.webdriver.DriverManager"
+    correct: "com.paytm.framework.core.DriverManager"
+    reason: "DriverManager is in framework.core, not framework.webdriver"
+
+  # ── UI / Selenium 4 — WebDriverWait requires Duration, not raw int ────────
+  - wrong: "new WebDriverWait(DriverManager.getDriver(), 30)"
+    correct: "new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(30))"
+    reason: "Selenium 4 WebDriverWait constructor takes Duration, not int"
+
+  - wrong: "new WebDriverWait(DriverManager.getDriver(), 10)"
+    correct: "new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(10))"
+    reason: "Selenium 4 WebDriverWait constructor takes Duration, not int"
+
+  - wrong: "new WebDriverWait(DriverManager.getDriver(), 60)"
+    correct: "new WebDriverWait(DriverManager.getDriver(), Duration.ofSeconds(60))"
+    reason: "Selenium 4 WebDriverWait constructor takes Duration, not int"

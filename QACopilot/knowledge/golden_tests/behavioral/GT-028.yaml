@@ -1,0 +1,48 @@
+golden_id: GT-028
+rank: 28
+class: scripts.merchantStatus.MerchantStatusTests
+method: verifyThatRemitterBankNameDetailsIsShowngetTxnStatus
+domain: MerchantStatus
+scenario_type: positive
+lifecycle_steps:
+- Initialize a UPI transaction for CONVENIENCE_AND_PLATFORM_FEE_ON_UPI_SUBTYPE merchant
+  with amount 2.00
+- Process transaction via UPI_INTENT and extract deepLink from response
+- Parse deepLink to obtain payeeVpa, amount, and transaction reference (tr)
+- Simulate UPI secure callback with remitter bank Punjab National Bank and SUCCESS
+  status
+- Validate UPI callback returns resultCodeId 001 and resultCode SUCCESS
+- Poll getTxnStatus until transaction succeeds and assert remitter bank name fields
+  are present
+mandatory_assertions:
+- UPI callback resultCodeId equals 001
+- UPI callback resultCode equals SUCCESS
+- getTxnStatus TXNID is non-empty
+- getTxnStatus BANKTXNID is non-empty
+- getTxnStatus ORDERID equals initiated orderId
+- getTxnStatus TXNAMOUNT equals initiated transaction amount
+- getTxnStatus STATUS equals TXN_SUCCESS
+- getTxnStatus RESPCODE equals 01
+- getTxnStatus PAYMENTMODE equals UPI
+- getTxnStatus GATEWAYNAME equals PTYBLI
+- getTxnStatus MID equals merchant ID
+- getTxnStatus response body contains REMITTER_BANK_NAME
+- getTxnStatus response body contains Punjab National Bank
+api_classes_used:
+- InitTxnDTO
+- InitTxn
+- InitTxnResponseDTO
+- ProcessTxnV1Request
+- ProcessTransactionV1
+- UPISecureResponse
+- SoftAssertions
+- TxnStatus
+providers:
+- Punjab National Bank
+merchant_type: CONVENIENCE_AND_PLATFORM_FEE_ON_UPI_SUBTYPE
+key_insight: Remitter bank name supplied in the UPI secure callback must propagate
+  through to getTxnStatus as REMITTER_BANK_NAME with the exact bank name Punjab National
+  Bank.
+extracted_on: 2026-06-06
+covers_business:
+  - CB-INV-004   # lifecycle step 6: Poll getTxnStatus until success after UPI callback

@@ -1,0 +1,31 @@
+forbidden:
+
+  - id: NATIVE_ST_MISSING_REQUEST_TYPE
+    token: "MerchantType.STOCK_TRADE"
+    except_if_also_present: '"NATIVE_ST"'
+    reason: >
+      STOCK_TRADE merchant without setRequestType("NATIVE_ST") enables standard flow,
+      not stock trading scenario. Test appears to pass but wrong code path exercised.
+    message: >
+      STOCK_TRADE merchant ke saath setRequestType("NATIVE_ST") mandatory hai.
+    fix: |
+      // WRONG:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.STOCK_TRADE).build();
+      // CORRECT:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.STOCK_TRADE)
+          .setRequestType("NATIVE_ST").build();
+
+  - id: NATIVE_ST_WRONG_TXN_SUCCESS_MSG
+    token: '"Txn Successful"'
+    apply_if_also_present: "STOCK_TRADE"
+    except_if_also_present: '"Txn Successful."'
+    reason: >
+      TxnStatus respMsg for NATIVE_ST is "Txn Successful." (with period), not "Txn Success"
+      (used in ResponsePage). Don't confuse the two.
+    message: >
+      NATIVE_ST TxnStatus mein respMsg "Txn Successful." hai (period ke saath).
+    fix: |
+      // WRONG for TxnStatus:
+      txnStatus.validateRespMsg("Txn Success")
+      // CORRECT:
+      txnStatus.validateRespMsg("Txn Successful.")

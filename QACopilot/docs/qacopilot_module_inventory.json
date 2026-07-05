@@ -1,0 +1,422 @@
+{
+  "meta": {
+    "generated_at": "2026-05-03T20:12:15.249385+00:00",
+    "generator": "platform/scripts/generate_module_inventory.py",
+    "package_root": "platform/qacopilot",
+    "entrypoints": [
+      "python main.py (repo root) → qacopilot.cli:app",
+      "python platform/main.py → same"
+    ],
+    "notes_hinglish": "Machine ke liye `docstring_one_liner_en` + `description_hinglish` dono rakhe — English source-of-truth code se, Hinglish quick human scan ke liye."
+  },
+  "modules": [
+    {
+      "module": "qacopilot.__init__",
+      "file": "qacopilot/__init__.py",
+      "docstring_one_liner_en": "QACopilot — QA engineering automation platform (CLI + agents).",
+      "description_hinglish": "Package root — QACopilot Python product ka namespace; version/docs yahi anchor."
+    },
+    {
+      "module": "qacopilot.agents.__init__",
+      "file": "qacopilot/agents/__init__.py",
+      "docstring_one_liner_en": "LLM-backed agents.",
+      "description_hinglish": "Agent `__init__` — business logic + LLM calls; English: LLM-backed agents."
+    },
+    {
+      "module": "qacopilot.agents.allure_agent",
+      "file": "qacopilot/agents/allure_agent.py",
+      "docstring_one_liner_en": "Delegates to AllureAIAnalyzer and wraps output.",
+      "description_hinglish": "AllureAIAnalyzer delegate — reports path se read/summarize."
+    },
+    {
+      "module": "qacopilot.agents.context_agent",
+      "file": "qacopilot/agents/context_agent.py",
+      "docstring_one_liner_en": "Loads and synthesizes all project context files.",
+      "description_hinglish": "Project context files load/synthesize — LLM prompt stuffing helper."
+    },
+    {
+      "module": "qacopilot.agents.context_test_agent",
+      "file": "qacopilot/agents/context_test_agent.py",
+      "docstring_one_liner_en": "context-test-agent: Activates after Jira issue identified, repo checked out,",
+      "description_hinglish": "Deep QA analysis (7-section style) — diff + ticket se test suggestions."
+    },
+    {
+      "module": "qacopilot.agents.coverage_agent",
+      "file": "qacopilot/agents/coverage_agent.py",
+      "docstring_one_liner_en": "Analyzes test coverage gaps for a service.",
+      "description_hinglish": "Coverage gaps analysis — service/module level LLM-assisted report."
+    },
+    {
+      "module": "qacopilot.agents.jira_agent",
+      "file": "qacopilot/agents/jira_agent.py",
+      "docstring_one_liner_en": "Fetches and enriches Jira ticket data.",
+      "description_hinglish": "Jira ticket fetch + enrich — branch/PR/dev-status hints yahan se downstream ko jaate hain."
+    },
+    {
+      "module": "qacopilot.agents.memory_agent",
+      "file": "qacopilot/agents/memory_agent.py",
+      "docstring_one_liner_en": "Reads and writes service memory markdown files.",
+      "description_hinglish": "`memory/<service>.md` read/write — har run ke baad service context update."
+    },
+    {
+      "module": "qacopilot.agents.pr_agent",
+      "file": "qacopilot/agents/pr_agent.py",
+      "docstring_one_liner_en": "Generates PR diffs and LLM-powered diff summaries.",
+      "description_hinglish": "Service repo par diff + LLM summary — QA / context-test ke prompts ka input."
+    },
+    {
+      "module": "qacopilot.agents.qa_agent",
+      "file": "qacopilot/agents/qa_agent.py",
+      "docstring_one_liner_en": "Generates QA scope and test case suggestions from a Jira ticket.",
+      "description_hinglish": "Short QA plan markdown — ticket + diff summary se test ideas."
+    },
+    {
+      "module": "qacopilot.agents.repo_agent",
+      "file": "qacopilot/agents/repo_agent.py",
+      "docstring_one_liner_en": "Manages git repos under the configured checkout root (e.g. pgRepos).",
+      "description_hinglish": "Git clone/checkout/pull — `services.yaml` + `~/pgRepos` layout; service repo sync yahi."
+    },
+    {
+      "module": "qacopilot.agents.scaffold_agent",
+      "file": "qacopilot/agents/scaffold_agent.py",
+      "docstring_one_liner_en": "Scaffold agent — orchestrates 6 steps:",
+      "description_hinglish": "Java + TestNG scaffold — `pgp_automation` mein files likhne ka orchestration."
+    },
+    {
+      "module": "qacopilot.agents.test_impl_agent",
+      "file": "qacopilot/agents/test_impl_agent.py",
+      "docstring_one_liner_en": "test-impl-agent: Takes parsed TestCase objects and generates complete Java method bodies",
+      "description_hinglish": "Stub ke baad full Java body LLM se generate karne wala agent."
+    },
+    {
+      "module": "qacopilot.cli",
+      "file": "qacopilot/cli.py",
+      "docstring_one_liner_en": "QACopilot — CLI entry (Typer).",
+      "description_hinglish": "Typer ka root — `python main.py` se yahi `jira`/`repo`/`run` sab register hote hain."
+    },
+    {
+      "module": "qacopilot.commands.__init__",
+      "file": "qacopilot/commands/__init__.py",
+      "docstring_one_liner_en": "Typer CLI command groups.",
+      "description_hinglish": "CLI command module `__init__` — Typer se user invoke karta hai; English: Typer CLI command groups."
+    },
+    {
+      "module": "qacopilot.commands.allure_cmd",
+      "file": "qacopilot/commands/allure_cmd.py",
+      "docstring_one_liner_en": "CLI command: allure latest | allure analyze | allure suites",
+      "description_hinglish": "CLI command module `allure_cmd` — Typer se user invoke karta hai; English: CLI command: allure latest | allure analyze | allure suites"
+    },
+    {
+      "module": "qacopilot.commands.coverage",
+      "file": "qacopilot/commands/coverage.py",
+      "docstring_one_liner_en": "CLI command: coverage <service> [--llm]",
+      "description_hinglish": "CLI command module `coverage` — Typer se user invoke karta hai; English: CLI command: coverage <service> [--llm]"
+    },
+    {
+      "module": "qacopilot.commands.diff",
+      "file": "qacopilot/commands/diff.py",
+      "docstring_one_liner_en": "CLI command: diff <ticket> [--service] [--base] [--llm]",
+      "description_hinglish": "CLI command module `diff` — Typer se user invoke karta hai; English: CLI command: diff <ticket> [--service] [--base] [--llm]"
+    },
+    {
+      "module": "qacopilot.commands.jira",
+      "file": "qacopilot/commands/jira.py",
+      "docstring_one_liner_en": "CLI commands: jira scan | jira ready-for-qa | jira analyze <ticket>",
+      "description_hinglish": "CLI command module `jira` — Typer se user invoke karta hai; English: CLI commands: jira scan | jira ready-for-qa | jira analyze <ticket>"
+    },
+    {
+      "module": "qacopilot.commands.memory",
+      "file": "qacopilot/commands/memory.py",
+      "docstring_one_liner_en": "CLI commands: memory update <service> | memory show <service>",
+      "description_hinglish": "CLI command module `memory` — Typer se user invoke karta hai; English: CLI commands: memory update <service> | memory show <service>"
+    },
+    {
+      "module": "qacopilot.commands.metrics_cmd",
+      "file": "qacopilot/commands/metrics_cmd.py",
+      "docstring_one_liner_en": "CLI: qacopilot metrics — inspect scaffold dogfood metrics.",
+      "description_hinglish": "CLI command module `metrics_cmd` — Typer se user invoke karta hai; English: CLI: qacopilot metrics — inspect scaffold dogfood metrics."
+    },
+    {
+      "module": "qacopilot.commands.qa",
+      "file": "qacopilot/commands/qa.py",
+      "docstring_one_liner_en": "CLI command: qa plan <ticket> [--llm] [--service]",
+      "description_hinglish": "CLI command module `qa` — Typer se user invoke karta hai; English: CLI command: qa plan <ticket> [--llm] [--service]"
+    },
+    {
+      "module": "qacopilot.commands.repo",
+      "file": "qacopilot/commands/repo.py",
+      "docstring_one_liner_en": "CLI commands: repo checkout | clone | pull | sync",
+      "description_hinglish": "CLI command module `repo` — Typer se user invoke karta hai; English: CLI commands: repo checkout | clone | pull | sync"
+    },
+    {
+      "module": "qacopilot.commands.run",
+      "file": "qacopilot/commands/run.py",
+      "docstring_one_liner_en": "CLI command: run <ticket> — full pipeline with run_id correlation.",
+      "description_hinglish": "Full pipeline trigger — pehle orchestrator try, warna direct agents thread mein."
+    },
+    {
+      "module": "qacopilot.commands.scaffold",
+      "file": "qacopilot/commands/scaffold.py",
+      "docstring_one_liner_en": "CLI command: scaffold — generate Java tests + TestNG XML from context-test-agent output.",
+      "description_hinglish": "CLI command module `scaffold` — Typer se user invoke karta hai; English: CLI command: scaffold — generate Java tests + TestNG XML from context-test-agent output."
+    },
+    {
+      "module": "qacopilot.commands.serve",
+      "file": "qacopilot/commands/serve.py",
+      "docstring_one_liner_en": "CLI command: serve — start the QACopilot orchestrator (FastAPI + SQLite).",
+      "description_hinglish": "FastAPI + SQLite server start — `/workflow` aur `/ui` yahi se."
+    },
+    {
+      "module": "qacopilot.commands.workers_cmd",
+      "file": "qacopilot/commands/workers_cmd.py",
+      "docstring_one_liner_en": "CLI command: workers — start and manage Kafka workers.",
+      "description_hinglish": "CLI command module `workers_cmd` — Typer se user invoke karta hai; English: CLI command: workers — start and manage Kafka workers."
+    },
+    {
+      "module": "qacopilot.core.__init__",
+      "file": "qacopilot/core/__init__.py",
+      "docstring_one_liner_en": "Config, Jira, Git, context loading.",
+      "description_hinglish": "Core library `__init__` — shared plumbing (API/git/config); English: Config, Jira, Git, context loading."
+    },
+    {
+      "module": "qacopilot.core.bitbucket_client",
+      "file": "qacopilot/core/bitbucket_client.py",
+      "docstring_one_liner_en": "Bitbucket PR client — supports Bitbucket Cloud and Bitbucket Server.",
+      "description_hinglish": "Core library `bitbucket_client` — shared plumbing (API/git/config); English: Bitbucket PR client — supports Bitbucket Cloud and Bitbucket Server."
+    },
+    {
+      "module": "qacopilot.core.compile_gate",
+      "file": "qacopilot/core/compile_gate.py",
+      "docstring_one_liner_en": "Compile gate: runs `mvn -q test-compile` against the pgp_automation module.",
+      "description_hinglish": "Core library `compile_gate` — shared plumbing (API/git/config); English: Compile gate: runs `mvn -q test-compile` against the pgp_automation module."
+    },
+    {
+      "module": "qacopilot.core.config",
+      "file": "qacopilot/core/config.py",
+      "docstring_one_liner_en": "Loads all YAML configs and exposes typed accessors for QACopilot.",
+      "description_hinglish": "YAML + `.env` load — paths jaise `pgRepos`, `pgp_automation` yahi resolve."
+    },
+    {
+      "module": "qacopilot.core.context_loader",
+      "file": "qacopilot/core/context_loader.py",
+      "docstring_one_liner_en": "Scans and loads all .md context files required before any AI generation.",
+      "description_hinglish": "Saari markdown / .mdc context jodta hai — LLM se pehle mandatory read."
+    },
+    {
+      "module": "qacopilot.core.git_client",
+      "file": "qacopilot/core/git_client.py",
+      "docstring_one_liner_en": "Git operations wrapper using subprocess.",
+      "description_hinglish": "Core library `git_client` — shared plumbing (API/git/config); English: Git operations wrapper using subprocess."
+    },
+    {
+      "module": "qacopilot.core.java_generator",
+      "file": "qacopilot/core/java_generator.py",
+      "docstring_one_liner_en": "Generate Java TestNG source from parsed TestCase objects.",
+      "description_hinglish": "Parsed test cases se Java source string banata hai."
+    },
+    {
+      "module": "qacopilot.core.jira_client",
+      "file": "qacopilot/core/jira_client.py",
+      "docstring_one_liner_en": "Jira REST API v3 client.",
+      "description_hinglish": "Core library `jira_client` — shared plumbing (API/git/config); English: Jira REST API v3 client."
+    },
+    {
+      "module": "qacopilot.core.kafka_config",
+      "file": "qacopilot/core/kafka_config.py",
+      "docstring_one_liner_en": "Kafka configuration reader — reads configs/kafka.yaml.",
+      "description_hinglish": "Core library `kafka_config` — shared plumbing (API/git/config); English: Kafka configuration reader — reads configs/kafka.yaml."
+    },
+    {
+      "module": "qacopilot.core.metrics",
+      "file": "qacopilot/core/metrics.py",
+      "docstring_one_liner_en": "Lightweight metrics logger for scaffold runs.",
+      "description_hinglish": "Core library `metrics` — shared plumbing (API/git/config); English: Lightweight metrics logger for scaffold runs."
+    },
+    {
+      "module": "qacopilot.core.pgp_git_client",
+      "file": "qacopilot/core/pgp_git_client.py",
+      "docstring_one_liner_en": "Git client scoped exclusively to the pgp_automation repo.",
+      "description_hinglish": "Sirf `pgp_automation` repo par git ops — scaffold branch/commit flow."
+    },
+    {
+      "module": "qacopilot.core.run_state",
+      "file": "qacopilot/core/run_state.py",
+      "docstring_one_liner_en": "Run state management — correlates all artifacts from a single pipeline execution.",
+      "description_hinglish": "Ek `run_id` ke neeche artifacts (`outputs/runs/...`) correlate karta hai."
+    },
+    {
+      "module": "qacopilot.core.test_parser",
+      "file": "qacopilot/core/test_parser.py",
+      "docstring_one_liner_en": "Parse context-test-agent markdown output into structured TestCase objects.",
+      "description_hinglish": "context-test markdown ko structured `TestCase` objects mein todta hai."
+    },
+    {
+      "module": "qacopilot.core.testng_xml_generator",
+      "file": "qacopilot/core/testng_xml_generator.py",
+      "docstring_one_liner_en": "Generate TestNG XML suite files matching the existing pg_automation format.",
+      "description_hinglish": "Maven/TestNG suite XML template — existing repo format match."
+    },
+    {
+      "module": "qacopilot.events.__init__",
+      "file": "qacopilot/events/__init__.py",
+      "docstring_one_liner_en": "QACopilot event schema — shared across orchestrator, workers, and publishers.",
+      "description_hinglish": "Event schema `__init__` — Kafka payload typing; English: QACopilot event schema — shared across orchestrator, workers, and publishers."
+    },
+    {
+      "module": "qacopilot.events.schema",
+      "file": "qacopilot/events/schema.py",
+      "docstring_one_liner_en": "QACopilotEvent — canonical event schema flowing through all Kafka topics.",
+      "description_hinglish": "`QACopilotEvent` dataclass — saare workers ka common envelope."
+    },
+    {
+      "module": "qacopilot.llm.__init__",
+      "file": "qacopilot/llm/__init__.py",
+      "docstring_one_liner_en": "Pluggable LLM providers.",
+      "description_hinglish": "LLM layer `__init__` — model vendor abstraction; English: Pluggable LLM providers."
+    },
+    {
+      "module": "qacopilot.llm.base",
+      "file": "qacopilot/llm/base.py",
+      "docstring_one_liner_en": "Abstract LLM provider interface.",
+      "description_hinglish": "LLM layer `base` — model vendor abstraction; English: Abstract LLM provider interface."
+    },
+    {
+      "module": "qacopilot.llm.claude_provider",
+      "file": "qacopilot/llm/claude_provider.py",
+      "docstring_one_liner_en": "Anthropic Claude provider — preferred for deep reasoning and architecture.",
+      "description_hinglish": "LLM layer `claude_provider` — model vendor abstraction; English: Anthropic Claude provider — preferred for deep reasoning and architecture."
+    },
+    {
+      "module": "qacopilot.llm.gemini_provider",
+      "file": "qacopilot/llm/gemini_provider.py",
+      "docstring_one_liner_en": "Google Gemini provider — large context summarization and docs processing.",
+      "description_hinglish": "LLM layer `gemini_provider` — model vendor abstraction; English: Google Gemini provider — large context summarization and docs processing."
+    },
+    {
+      "module": "qacopilot.llm.offline_provider",
+      "file": "qacopilot/llm/offline_provider.py",
+      "docstring_one_liner_en": "Offline provider used when no API key is configured.",
+      "description_hinglish": "LLM layer `offline_provider` — model vendor abstraction; English: Offline provider used when no API key is configured."
+    },
+    {
+      "module": "qacopilot.llm.ollama_provider",
+      "file": "qacopilot/llm/ollama_provider.py",
+      "docstring_one_liner_en": "Ollama provider — offline/local/private analysis.",
+      "description_hinglish": "LLM layer `ollama_provider` — model vendor abstraction; English: Ollama provider — offline/local/private analysis."
+    },
+    {
+      "module": "qacopilot.llm.openai_provider",
+      "file": "qacopilot/llm/openai_provider.py",
+      "docstring_one_liner_en": "OpenAI provider — balanced coding and reasoning.",
+      "description_hinglish": "LLM layer `openai_provider` — model vendor abstraction; English: OpenAI provider — balanced coding and reasoning."
+    },
+    {
+      "module": "qacopilot.llm.router",
+      "file": "qacopilot/llm/router.py",
+      "docstring_one_liner_en": "Resolves the active LLM provider from config + runtime override.",
+      "description_hinglish": "LLM provider pick karta hai — claude/openai/gemini/ollama + missing key pe offline."
+    },
+    {
+      "module": "qacopilot.orchestrator.__init__",
+      "file": "qacopilot/orchestrator/__init__.py",
+      "docstring_one_liner_en": "QACopilot Orchestrator — Phase 2: FastAPI + SQLite workflow management.",
+      "description_hinglish": "Orchestrator `__init__` — server/pipeline glue; English: QACopilot Orchestrator — Phase 2: FastAPI + SQLite workflow management."
+    },
+    {
+      "module": "qacopilot.orchestrator.app",
+      "file": "qacopilot/orchestrator/app.py",
+      "docstring_one_liner_en": "FastAPI orchestrator — manages workflow runs via REST API.",
+      "description_hinglish": "REST API — `/workflow` POST se run queue, Kafka ya direct runner."
+    },
+    {
+      "module": "qacopilot.orchestrator.dlq_consumer",
+      "file": "qacopilot/orchestrator/dlq_consumer.py",
+      "docstring_one_liner_en": "DLQ Consumer — reads dead-letter events, stores in SQLite, supports requeue.",
+      "description_hinglish": "DLQ topic sunta hai — SQLite mein dead events + requeue support."
+    },
+    {
+      "module": "qacopilot.orchestrator.publisher",
+      "file": "qacopilot/orchestrator/publisher.py",
+      "docstring_one_liner_en": "Kafka publisher — sends workflow events when Kafka is enabled, no-op otherwise.",
+      "description_hinglish": "Kafka topics par events push — disabled ho to no-op."
+    },
+    {
+      "module": "qacopilot.orchestrator.runner",
+      "file": "qacopilot/orchestrator/runner.py",
+      "docstring_one_liner_en": "Sequential pipeline runner — executes agents in order and updates SQLite state.",
+      "description_hinglish": "In-process sequential pipeline — jira → diff → qa_plan → memory (SQLite events)."
+    },
+    {
+      "module": "qacopilot.orchestrator.state",
+      "file": "qacopilot/orchestrator/state.py",
+      "docstring_one_liner_en": "SQLite state management for workflow runs and events.",
+      "description_hinglish": "SQLite schema — runs, stage events, DLQ rows."
+    },
+    {
+      "module": "qacopilot.utils.__init__",
+      "file": "qacopilot/utils/__init__.py",
+      "docstring_one_liner_en": "File and output helpers.",
+      "description_hinglish": "Utils `__init__` — chhota helper; English: File and output helpers."
+    },
+    {
+      "module": "qacopilot.utils.file_utils",
+      "file": "qacopilot/utils/file_utils.py",
+      "docstring_one_liner_en": "Safe file read/write helpers.",
+      "description_hinglish": "Utils `file_utils` — chhota helper; English: Safe file read/write helpers."
+    },
+    {
+      "module": "qacopilot.utils.output_writer",
+      "file": "qacopilot/utils/output_writer.py",
+      "docstring_one_liner_en": "Formats and writes structured platform outputs.",
+      "description_hinglish": "Utils `output_writer` — chhota helper; English: Formats and writes structured platform outputs."
+    },
+    {
+      "module": "qacopilot.workers.__init__",
+      "file": "qacopilot/workers/__init__.py",
+      "docstring_one_liner_en": "QACopilot Kafka workers — Phase 3.",
+      "description_hinglish": "Kafka worker `__init__` — async stage; English: QACopilot Kafka workers — Phase 3."
+    },
+    {
+      "module": "qacopilot.workers.base_worker",
+      "file": "qacopilot/workers/base_worker.py",
+      "docstring_one_liner_en": "BaseWorker — Kafka consumer/producer loop with retry, DLQ, and idempotency.",
+      "description_hinglish": "Consumer loop, retry, DLQ — baaki workers isi par build."
+    },
+    {
+      "module": "qacopilot.workers.diff_worker",
+      "file": "qacopilot/workers/diff_worker.py",
+      "docstring_one_liner_en": "DiffWorker — consumes repo.ready, generates diff + LLM summary, emits diff.done.",
+      "description_hinglish": "Git diff + LLM summary — `diff.done` emit."
+    },
+    {
+      "module": "qacopilot.workers.jira_worker",
+      "file": "qacopilot/workers/jira_worker.py",
+      "docstring_one_liner_en": "JiraWorker — consumes workflow.requested, fetches Jira ticket, emits jira.fetched.",
+      "description_hinglish": "Pehla Kafka stage — ticket fetch karke `jira.fetched` emit."
+    },
+    {
+      "module": "qacopilot.workers.memory_worker",
+      "file": "qacopilot/workers/memory_worker.py",
+      "docstring_one_liner_en": "MemoryWorker — consumes qa.plan.done, updates service memory, emits memory.updated.",
+      "description_hinglish": "`memory/<service>.md` LLM se refresh — pipeline ka last automated step."
+    },
+    {
+      "module": "qacopilot.workers.qa_worker",
+      "file": "qacopilot/workers/qa_worker.py",
+      "docstring_one_liner_en": "QAWorker — consumes diff.done, generates QA plan, emits qa.plan.done.",
+      "description_hinglish": "QA plan ya context-test — `qa.plan.done` emit."
+    },
+    {
+      "module": "qacopilot.workers.repo_worker",
+      "file": "qacopilot/workers/repo_worker.py",
+      "docstring_one_liner_en": "RepoWorker — consumes jira.fetched, checks out the feature branch, emits repo.ready.",
+      "description_hinglish": "Branch checkout — `repo.ready` tak le jata hai."
+    },
+    {
+      "module": "qacopilot.workers.scaffold_worker",
+      "file": "qacopilot/workers/scaffold_worker.py",
+      "docstring_one_liner_en": "ScaffoldWorker — consumes qa.plan.done, sets up pgp_automation branch, writes full Java impl.",
+      "description_hinglish": "Scaffold run — Java files + branch `pgp_automation` par."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+golden_id: GT-031
+rank: 31
+class: scripts.coft.theia.IssuerTokenizationOnGuestCheckout
+method: (all methods)
+domain: SavedCard
+scenario_type: positive
+lifecycle_steps:
+- Generate unique custId and construct CoftConsent with userConsent=1 and consentDate
+  for the guest session
+- Execute InitTxn against hdfcIssuerEnabledMerchant (txnValue=2) using the generated
+  custId
+- Build ProcessTxnV1Request with CREDIT_CARD/otp mode, HDFC_GUEST_CHECKOUT_ISSUER_CARD,
+  dynamic expiry (Year+5), and CoftConsent attached
+- Execute ProcessTxnV1 and submit JSON form in browser to complete OTP/bank redirect
+  flow
+- Poll TxnStatus until not pending; assert txnId NON_EMPTY, status=TXN_SUCCESS, paymentMode=CC
+- Validate theia_facade pod logs for asset_center_request and gc_generate_token_response
+  confirming issuer tokenization was invoked
+mandatory_assertions:
+- txnId is NON_EMPTY
+- status == TXN_SUCCESS
+- paymentMode == CC
+- asset_center_request log present in theia_facade for the orderId
+- gc_generate_token_response log present in theia_facade for the orderId
+api_classes_used:
+- InitTxn
+- InitTxnDTO
+- TxnStatus
+- NativeHelpers
+- ProcessTxnV1Request
+- LogsValidationHelper
+- PG2LogsValidationHelper
+providers:
+- HDFC
+- ICICI
+merchant_type: null
+key_insight: The test proves that issuer tokenization (ASSET_CENTER token generation)
+  fires during a guest checkout — no SSO/saved-card context — solely controlled by
+  the FF4J flag enableIssuerForTokenizationInGuestCheckout, verified by asserting
+  the gc_generate_token log appears in theia_facade rather than relying on a TIN in
+  the transaction response.
+extracted_on: 2026-06-06

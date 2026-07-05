@@ -1,0 +1,132 @@
+# Callback Validation — Card Acquiring Domain
+#
+# Zero-trust callback model. Browser/redirect se aane wala koi bhi data untrusted hai.
+# S2S se independent verification mandatory hai.
+#
+# Runtime usage:
+#   QAPlanAgent: tamper aur injection scenarios derive karne ke liye
+#   TestImplAgent: "what must be guarded" assertion list ke roop mein
+#
+# Retrieval keys: callback, redirect, tamper, fraud, zero-trust, webhook, response page
+
+domain: card_acquiring
+artifact: callback_validation
+version: "1.0"
+retrieval_keys:
+  - callback
+  - redirect
+  - response page
+  - tamper
+  - fraud prevention
+  - zero trust
+  - webhook
+  - callback trust
+  - payment callback
+  - S2S vs callback
+
+# ─────────────────────────────────────────────────────────────
+# Trust model
+# ─────────────────────────────────────────────────────────────
+
+trust_model:
+  principle: "Callbacks aur redirects customer browser se aate hain — koi bhi modify kar sakta hai"
+  authoritative: "S2S response (bank API se directly PG backend par)"
+  untrusted:
+    - HTTP redirect parameters
+    - POST callback body
+    - Browser-forwarded bank response
+    - Webhook payload (without signature verification)
+  consequence_of_trusting_callback: >
+    Payment fraud: attacker ₹1 transaction karta hai, amount ₹1000 dikhata hai callback mein.
+    PG naively trust kare → merchant ko ₹1000 ka success dikhao, ₹1 collect ho.
+
+# ─────────────────────────────────────────────────────────────
+# Validation rules
+# ─────────────────────────────────────────────────────────────
+
+rules:
+
+  - id: CB-01
+    name: no_success_from_callback_alone
+    severity: P0
+    rule: >
+      Callback/redirect mein SUCCESS status aaye tab bhi —
+      S2S verification ke bina txn SUCCESS mark NAHI karna.
+    test_case:
+      setup: "Mock callback with status=SUCCESS, skip S2S call"
+      expected: "txn must NOT be marked SUCCESS"
+
+  - id: CB-02
+    name: amount_tamper_caught_by_s2s
+    severity: P0
+    rule: >
+      Callback mein tampered amount ho (e.g., ₹1 for ₹1000 order) —
+      S2S amount check pakad lega aur PENDING karega.
+    attack_scenario:
+      step1: "User initiates ₹1000 payment"
+      step2: "Attacker intercepts redirect, changes TXNAMOUNT to ₹1"
+      step3: "Callback arrives with ₹1"
+      defense: "S2S returns ₹1, order is ₹1000 → mismatch → PENDING"
+    test_case:
+      setup: "Callback amount ≠ order amount, S2S returns callback amount"
+      expected: txn.state = PENDING
+
+  - id: CB-03
+    name: esn_swap_caught_by_s2s
+    severity: P0
+    rule: >
+      Callback mein purane successful txn ka ESN inject ho —
+      S2S ESN match fail karega.
+    attack_scenario:
+      step1: "Attacker has ESN of their own past successful ₹1000 transaction"
+      step2: "Injects that ESN into current ₹1 payment callback"
+      defense: "S2S returns ESN for current txn — swap detected → PENDING"
+    test_case:
+      setup: "Callback ESN = previous successful txn ESN"
+      expected: txn.state = PENDING (ESN mismatch in S2S)
+
+  - id: CB-04
+    name: status_injection_caught
+    severity: P0
+    rule: >
+      Callback mein status field tamper ho (FAILURE → SUCCESS) —
+      S2S ka actual status authoritative hai.
+    test_case:
+      setup: "Bank declined txn, but attacker changes callback STATUS to SUCCESS"
+      expected: "S2S confirms decline → txn.state = FAILURE (or PENDING if S2S unclear)"
+
+  - id: CB-05
+    name: missing_callback_handled
+    severity: P1
+    rule: >
+      Callback kabhi arrive nahi kiya (network issue, timeout on return) —
+      Status Query se txn state resolve hona chahiye.
+    test_case:
+      setup: "Payment successful on bank side, callback never arrives"
+      expected: "Status Query API call → resolves txn to SUCCESS"
+
+  - id: CB-06
+    name: duplicate_callback_idempotent
+    severity: P1
+    rule: >
+      Same callback dobara aye (bank retry, network duplicate) —
+      txn state change nahi honi chahiye, duplicate credit nahi hona chahiye.
+    test_case:
+      setup: "Same success callback received twice"
+      expected: "txn remains SUCCESS, no duplicate processing"
+
+# ─────────────────────────────────────────────────────────────
+# Test scenario matrix
+# ─────────────────────────────────────────────────────────────
+
+test_scenario_matrix:
+  tamper:
+    - tampered_amount_in_callback_caught_by_s2s      → PENDING
+    - tampered_esn_in_callback_caught_by_s2s         → PENDING
+    - injected_success_status_overridden_by_s2s      → FAILURE/PENDING
+    - success_callback_without_s2s_not_trusted        → not SUCCESS
+
+  edge_cases:
+    - missing_callback_resolved_by_status_query      → SUCCESS/FAILURE
+    - duplicate_callback_is_idempotent               → no state flip
+    - callback_with_null_fields                      → PENDING (treat as unverified)

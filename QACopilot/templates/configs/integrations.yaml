@@ -1,0 +1,36 @@
+jira:
+  url: https://paytmpayments.atlassian.net
+
+git:
+  # Where Bitbucket service repos are cloned (never inside QACopilot)
+  checkout_root: ~/pgRepos
+
+# Absolute path to the pgp_automation Maven module (overridden by PGP_AUTOMATION_ROOT env).
+# Required for: scaffold, scaffold --implement. Not needed for: jira, repo, diff, qa plan.
+# Update this path for your machine, or set PGP_AUTOMATION_ROOT=/abs/path in .env instead.
+pgp_automation:
+  root: ~/pg_automation/pgp_automation
+  base_branch: release_qa
+
+# Optional: Paytm automation monorepo root (PROJECT_CONTEXT, AllureAIAnalyzer, etc.).
+# Overridden by PG_AUTOMATION_MONOREPO_ROOT. If unset, QACopilot runs fully standalone
+# using configs/pgp-automation.mdc and QACopilot/PROJECT_CONTEXT.md for LLM context.
+# monorepo:
+#   root: ~/pg_automation
+
+bitbucket:
+  provider: bitbucket
+
+# PR-First Change Analysis Strategy — confidence thresholds.
+# Tune based on observed source distribution in outputs/metrics.csv.
+#   pr_analysis_threshold: score >= this → use PR data only, skip git diff (default 0.65)
+#   hybrid_threshold:      score >= this → merge PR + git diff (default 0.40)
+# Below hybrid_threshold → pure git diff path.
+pr_first:
+  pr_analysis_threshold: 0.65
+  hybrid_threshold: 0.40
+
+allure:
+  # AllureAIAnalyzer checkout (overridden by ALLURE_ANALYZER_ROOT)
+  # analyzer_root: ~/pg_automation/AllureAIAnalyzer
+  reports_dir: ~/pg_automation/AllureAIAnalyzer/allure_ai_reports

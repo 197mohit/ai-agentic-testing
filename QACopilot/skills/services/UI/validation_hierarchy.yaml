@@ -1,0 +1,140 @@
+# Validation Hierarchy — UI (CheckoutJS)
+#
+# P0 = Mandatory in EVERY test — agar missing hai toh test invalid hai
+# P1 = Required in happy-path tests
+# P2 = Required only in specific scenario tests
+
+version: "1.0"
+service: UI
+
+validation_layers:
+
+  P0_mandatory:
+    description: "Har UI test mein ye assertions ZAROOR honi chahiye."
+    assertions:
+      - id: P0-A1
+        what: "CheckoutJS page load confirm karna"
+        how: "checkoutPage.waitForCheckoutToLoad()"
+        note: "Bina wait ke immediately interact karne par element not found error aata hai"
+
+      - id: P0-A2
+        what: "TxnStatus terminal state confirm karna"
+        how: |
+          TxnStatus txnStatus = new TxnStatus(initTxnDTO.getBody().getMid(), orderId);
+          txnStatus.executeUntilNotPending();
+          txnStatus.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString()).AssertAll();
+        note: "ResponsePage alone sufficient nahi hai — backend state alag ho sakti hai"
+
+      - id: P0-A3
+        what: "ResponsePage status validation"
+        how: |
+          ResponsePage responsePage = new ResponsePage(DriverManager.getDriver());
+          responsePage.waitUntilLoads();
+          responsePage.validateStatus("TXN_SUCCESS");
+          responsePage.assertAll();
+        note: "waitUntilLoads() void hai — KABHI chain nahi karna"
+
+      - id: P0-A4
+        what: "iFrame switch (ElementJS flows only)"
+        how: |
+          DriverManager.getDriver().switchTo().frame("paytmIframe");
+          // ... interactions
+          DriverManager.getDriver().switchTo().defaultContent();
+        applies_to: [element_js_flows]
+
+  P1_standard:
+    description: "Happy-path tests mein required. Standard success flows cover karte hain."
+    assertions:
+      - id: P1-A1
+        what: "TxnStatus gateway validation"
+        how:
+          icici_nb: "txnStatus.validateGatewayName(Constants.Gateway.ICICI.toString())"
+          upi: "txnStatus.validateGatewayName(\"PAYTM\")"
+        note: "Enum use karo — hardcoded string nahi"
+
+      - id: P1-A2
+        what: "TxnStatus payment mode validation"
+        how:
+          nb: "txnStatus.validatePaymentMode(\"NB\")"
+          upi: "txnStatus.validatePaymentMode(\"UPI\")"
+          cc: "txnStatus.validatePaymentMode(\"CC\")"
+          emi: "txnStatus.validatePaymentMode(\"EMI\")"
+
+      - id: P1-A3
+        what: "ResponsePage payment mode + resp code"
+        how: |
+          responsePage.validatePaymentMode("NB");    // ya "UPI", "CC", etc.
+          responsePage.validateRespCode("01");        // success resp code
+        applies_to: [nb_flows, card_flows]
+
+      - id: P1-A4
+        what: "Bank name validation (NB flows)"
+        how:
+          icici_responsePage: "responsePage.validateGatewayName(\"ICICI\")  // string literal"
+          icici_txnStatus: "txnStatus.validateGatewayName(Constants.Gateway.ICICI.toString())"
+          icici_bankName: "txnStatus.validateBankName(Constants.Bank.ICICINB.toString())"
+        note: "ResponsePage ke liye string literal, TxnStatus ke liye Constants — alag hain"
+
+  P2_deep:
+    description: "Specific scenario tests mein required. Mention hone par add karo."
+    assertions:
+      - id: P2-A1
+        what: "EMI plan count validation"
+        how: |
+          JsonPath emiPlans = fetchPaymentOptions.getEmiPlans();
+          assertThat(emiPlans.getList("body.emiOption").size()).isGreaterThan(0);
+        applies_to: [emi_flows]
+        when_required: "Jab EMI landing page ya plan display test ho"
+
+      - id: P2-A2
+        what: "EMI tenure-specific validation"
+        how: |
+          // Specific tenure select karna aur validate karna
+          checkoutPage.selectEmiTenure("3");  // ya "6", "9", "12"
+          // TxnStatus mein EMI info verify karna
+        applies_to: [emi_flows]
+
+      - id: P2-A3
+        what: "Offer / discount validation"
+        how: |
+          assertThat(checkoutPage.getAppliedOfferAmount()).isNotNull();
+          assertThat(checkoutPage.getDiscountedAmount()).isLessThan(originalAmount);
+        applies_to: [offer_flows]
+
+      - id: P2-A4
+        what: "Guest checkout OTP flow"
+        how: |
+          // GuestCheckoutPage mein mobile enter + OTP validate
+        applies_to: [guest_checkout_flows]
+
+      - id: P2-A5
+        what: "Saved cards list validation"
+        how: "Saved cards visible hain aur correct card masking show ho rahi hai"
+        applies_to: [saved_cards_flows]
+
+      - id: P2-A6
+        what: "Merchant element page validation (post-iFrame)"
+        how: |
+          DriverManager.getDriver().switchTo().defaultContent();
+          // Merchant's own response page validate karo
+        applies_to: [element_js_flows]
+
+# NB-specific assertion cheat sheet (common confusion points)
+nb_assertion_notes:
+  responsePage_vs_txnStatus: |
+    ResponsePage.validateGatewayName("ICICI")         → string literal
+    TxnStatus.validateGatewayName(Gateway.ICICI.toString()) → enum, NOT string
+    TxnStatus.validateBankName(Bank.ICICINB.toString())     → enum for ICICI NB
+  pcf_nb: |
+    PCF NB mein payBy() NAHI chalega
+    tabNetBanking().click() → dropdownNB().selectByValue("ICICI") → buttonPGPayNow().click()
+
+# EMI assertion cheat sheet
+emi_assertion_notes:
+  minimum_emi_test: |
+    1. FetchPayInstrument se available plans check karo
+    2. Agar empty → SkipException
+    3. Plan select karo (tenure specify karo)
+    4. TxnStatus.executeUntilNotPending()
+    5. TxnStatus validateStatus TXN_SUCCESS
+    6. (P2) EMI-specific fields validate karo

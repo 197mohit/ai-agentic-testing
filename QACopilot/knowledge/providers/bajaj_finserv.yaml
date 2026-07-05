@@ -1,0 +1,49 @@
+_meta:
+  provider: BAJAJ_FINSERV
+  description: Bajaj Finserv EMI — behavioral rules for NODB EMI card flow
+  payment_modes: [EMI]
+  match_keywords: [bajaj, bajajfn]
+  source: knowledge/golden_tests/behavioral/GT-006.yaml + GT-008.yaml
+  note: Constants and code templates are in skills/providers/ — this file covers rules only
+
+quirks:
+  - id: BAJAJ-Q-001
+    title: CVV must be null — Bajaj Finserv EMI bypasses CVV validation entirely
+    rule: >
+      PaymentDTO for Bajaj Finserv EMI must set CVV to null (do not call setCvvNumber()
+      or pass any value). Bajaj Finserv's EMI card flow bypasses CVV validation entirely.
+      Setting any CVV value causes the flow to fail. This is a critical security-boundary
+      distinction from standard card EMI flows.
+    wrong: paymentDTO.setCvvNumber("123")
+    correct: "CVV not set — omit setCvvNumber() call entirely"
+    flows: [Bajaj Finserv EMI]
+    priority: P0
+    source: GT-006 key_insight
+
+  - id: BAJAJ-Q-002
+    title: OTP authentication opens child browser window — not inline OTP
+    rule: >
+      After CashierPage.payBy() for Bajaj Finserv EMI, authentication redirects to a
+      CHILD browser window — not an inline OTP widget. The test must:
+      1. Iterate WebDriver window handles to find the child window
+      2. Switch driver context to child window
+      3. Submit OTP '111111' on DirectBankOTPPage
+      4. Switch driver context BACK to parent window
+      5. Only then wait for ResponsePage
+      Skipping the window switch causes ResponsePage to never load — silent test hang.
+    flows: [Bajaj Finserv EMI OTP]
+    priority: P0
+    source: GT-008 key_insight
+
+mandatory_assertions:
+  - flow: EMI payment
+    on: ResponsePage
+    assertions:
+      - gatewayName equals 'BAJAJFN'
+      - bankName equals 'BAJAJ FINSERV EMI CARD'
+      - paymentMode equals 'EMI'
+      - status equals TXN_SUCCESS
+      - respCode equals '01'
+      - currency equals INR
+      - MID matches orderDTO MID
+      - orderId matches orderDTO ORDER_ID

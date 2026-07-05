@@ -1,0 +1,59 @@
+golden_id: GT-020
+rank: 20
+class: scripts.api.UpiPsp.UpiPspConsultFeeTest
+method: validateUpiIntentUpiPspConsultformdrUpiSavings
+domain: UPI
+scenario_type: positive
+lifecycle_steps:
+- Initialize transaction for MDR fee-on-UPI merchant and verify fetch payment options
+  succeeds
+- Process transaction with UPI_INTENT mode and extract externalSerialNo from deeplink
+  tr parameter
+- Verify instaproxy logs contain merchantAllowedUpiPaymentInstruments for VOUCHER,
+  CREDIT_CARD, PPI_WALLET, and CREDITLINE_ALL
+- Call UpiPspConsultFee with UPI_SAVINGS payer instrument and zero payment fee
+- Simulate successful PTYBLI callback via InstaproxyPtybliResponse using externalSerialNo
+- Poll TxnStatus until non-pending and validate successful UPI transaction details
+mandatory_assertions:
+- body.resultInfo.resultStatus = S (fetch payment options)
+- body.resultInfo.resultCode = 0000 (fetch payment options)
+- body.resultInfo.resultMsg = Success (fetch payment options)
+- resultInfo.resultStatus = S (process transaction)
+- resultInfo.resultCode = 0000 (process transaction)
+- resultInfo.resultMsg = Success (process transaction)
+- instaproxy logs contain merchantAllowedUpiPaymentInstruments with VOUCHER, CREDIT_CARD,
+  PPI_WALLET, CREDITLINE_ALL
+- body.resultCode = SUCCESS (UpiPspConsultFee)
+- body.resultCodeId = 001 (UpiPspConsultFee)
+- body.resultMsg = success (UpiPspConsultFee)
+- body.mid = MDR_FEE_ON_UPI_SUBTYPE merchant id
+- body.txnAmount = 200
+- body.externalSerialNo = deeplink tr parameter value
+- body.payerPaymentInstrument = UPI_SAVINGS
+- body.convenienceFeeValidation = MATCH
+- body.resultCode = SUCCESS (ptybli callback)
+- body.resultMsg = success (ptybli callback)
+- TXNID is non-empty
+- BANKTXNID is non-empty
+- ORDERID matches init orderId
+- TXNAMOUNT matches init transaction amount
+- STATUS = TXN_SUCCESS
+- RESPCODE = 01
+- PAYMENTMODE = UPI
+- GATEWAYNAME = PTYBLI
+- MID matches MDR_FEE_ON_UPI_SUBTYPE merchant id
+api_classes_used:
+- InitTxn
+- FetchPaymentOption
+- UpiPspConsultFee
+- InstaproxyPtybliResponse
+- TxnStatus
+providers:
+- PTYBLI
+merchant_type: MDR_FEE_ON_UPI_SUBTYPE
+key_insight: externalSerialNo parsed from the UPI intent deeplink tr parameter must
+  be reused for both UpiPspConsultFee and the PTYBLI callback, with convenienceFeeValidation
+  MATCH confirming zero MDR fee for UPI_SAVINGS.
+extracted_on: 2026-06-06
+covers_business:
+  - CB-INV-004   # lifecycle step 6: Poll TxnStatus until non-pending after callback

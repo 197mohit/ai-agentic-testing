@@ -1,0 +1,46 @@
+_meta:
+  provider: HDFC
+  description: HDFC-specific QA rules — mandatory assertion obligations
+  payment_modes: [CC, DC, NB, UPI]
+  match_keywords: [hdfc]
+  source: pgp_automation/src/test/java/scripts/Refund.java + skills/providers/cards/cc.yaml
+  note: Constants and code templates are in skills/providers/ — this file covers rules only
+
+quirks:
+  - id: HDFC-Q-001
+    title: Both validateGatewayName AND validateBankName are mandatory
+    rule: >
+      For HDFC payments, validateGatewayName and validateBankName must both be asserted
+      on TxnStatus. Asserting only one is insufficient. This is the most common missed
+      assertion for HDFC tests.
+    wrong: txnStatus.validateGatewayName(Gateway.HDFC.toString()).AssertAll()
+    correct: |
+      txnStatus.validateGatewayName(Gateway.HDFC.toString())
+               .validateBankName(Bank.HDFC.toString())
+               .AssertAll()
+    flows: [CC, DC, NB]
+    priority: P0
+
+mandatory_assertions:
+  - flow: CC
+    on: TxnStatus
+    assertions:
+      - validateGatewayName(Gateway.HDFC.toString())
+      - validateBankName(Bank.HDFC.toString())
+      - AssertAll()
+
+  - flow: DC
+    on: TxnStatus
+    assertions:
+      - validateGatewayName(Gateway.HDFC.toString())
+      - validateBankName(Bank.HDFC.toString())
+      - validatePaymentMode("DC")
+      - AssertAll()
+
+  - flow: NB
+    on: TxnStatus
+    assertions:
+      - validateGatewayName(Gateway.HDFC.toString())
+      - validateBankName(Bank.HDFC.toString())
+      - validatePaymentMode("NB")
+      - AssertAll()

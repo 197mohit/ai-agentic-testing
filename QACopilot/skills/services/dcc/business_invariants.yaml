@@ -1,0 +1,96 @@
+service: dcc
+version: "1.0"
+
+invariants:
+
+  - id: INV-DCC-001
+    scope: all_dcc_flows
+    severity: P0
+    rule: >
+      DCC flow requires international card (e.g., INTERNATIONAL_ICICI_CREDIT_CARD).
+      Domestic cards bypass the DCC page entirely — submitJsonFormInBrowser will not
+      open the DCC currency selection page. Test will appear to pass but DCC never triggered.
+    bad_pattern: |
+      .setCardNum(PaymentDTO.HDFC_CREDIT_CARD)  // domestic card — no DCC
+    good_pattern: |
+      .setCardNum(PaymentDTO.INTERNATIONAL_ICICI_CREDIT_CARD)
+
+  - id: INV-DCC-002
+    scope: all_dcc_flows
+    severity: P0
+    rule: >
+      NativeHelpers.submitJsonFormInBrowser(response.toString()) MUST be called
+      before any dccPage or dccBankPage interaction. Skipping this → dccPage
+      methods throw NPE or interact with wrong page state.
+    bad_pattern: |
+      ProcessTxnV1Response response = NativeHelpers.executeProcessTxnV1(request);
+      dccPage.selectCurrencyAndValidateConvenienceFee("USD");  // WRONG — submitJsonForm skipped
+    good_pattern: |
+      ProcessTxnV1Response response = NativeHelpers.executeProcessTxnV1(request);
+      NativeHelpers.submitJsonFormInBrowser(response.toString());
+      dccPage.selectCurrencyAndValidateConvenienceFee("USD");
+
+  - id: INV-DCC-003
+    scope: all_dcc_flows
+    severity: P0
+    rule: >
+      TxnStatus must call executeUntilNotPending() before any validate* call.
+      DCC transactions are async — immediate check returns PENDING.
+    bad_pattern: |
+      txnStatus.validateStatus("TXN_SUCCESS");
+    good_pattern: |
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").validateGatewayName("IICP").AssertAll();
+
+  - id: INV-DCC-004
+    scope: all_dcc_flows
+    severity: P1
+    rule: >
+      Gateway name for DCC is always "IICP" regardless of whether customer chose
+      foreign currency (USD) or INR. Do not omit this assertion.
+    bad_pattern: |
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();  // missing gateway check
+    good_pattern: |
+      txnStatus.validateStatus("TXN_SUCCESS").validateGatewayName("IICP").AssertAll();
+
+  - id: INV-DCC-005
+    scope: dcc_pgproxy_logs
+    severity: P1
+    rule: >
+      PgProxy log verification uses getLogsOnServer (not verifyLogsOnPod).
+      It reads pgproxy-notification.log via grep with Awaitility await up to 4 minutes.
+      Do not use verifyLogsOnPod for DCC log checks.
+    bad_pattern: |
+      LogsValidationHelper.verifyLogsOnPod(setEnvService.theia_facade, orderId, "dccPaymentInfo");
+    good_pattern: |
+      LogsValidationHelper.getLogsOnServer(ServerConfigProvider.SERVICE.PG_PROXY_NOTIFICATION, grepcmd);
+
+  - id: INV-DCC-006
+    scope: dcc_close_order
+    severity: P1
+    rule: >
+      Force close DCC order with isForceClose=true via CloseOrderAPI.
+      After close, verify "alipayplus.acquiring.order.closeNotify" in pgproxy log,
+      NOT "paymentNotify" (that's for success path).
+    bad_pattern: |
+      verifyPgProxyLogs(orderId, "alipayplus.acquiring.order.paymentNotify");  // WRONG for close
+    good_pattern: |
+      verifyPgProxyLogs(orderId, "alipayplus.acquiring.order.closeNotify");
+
+  - id: INV-DCC-007
+    scope: dcc_checkoutjs_flow
+    severity: P1
+    rule: >
+      In CheckoutJS DCC flow, DCC bank page opens in a new browser window (window[1]).
+      Must switch to it before interacting with dccPage, then switch back to window[0]
+      for ResponsePage assertions.
+    bad_pattern: |
+      cashierPage.payBy(Constants.PayMode.CC, paymentDTO);
+      dccPage.selectCurrencyAndValidateConvenienceFee("USD");  // WRONG — still on window[0]
+    good_pattern: |
+      cashierPage.payBy(Constants.PayMode.CC, paymentDTO);
+      String[] windows = DriverManager.getDriver().getWindowHandles().toArray(new String[0]);
+      DriverManager.getDriver().switchTo().window(windows[1]);
+      dccPage.selectCurrencyAndValidateConvenienceFee("USD");
+      dccBankPage.clickSuccessButton();
+      DriverManager.getDriver().switchTo().window(windows[0]);

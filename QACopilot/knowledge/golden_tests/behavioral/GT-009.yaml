@@ -1,0 +1,38 @@
+golden_id: GT-009
+rank: 9
+class: scripts.Native.FetchPromoCodeDetails
+method: ValidateSuccessTxnUsingAnyAvailablePromoInNewFlow
+domain: Promo/Deals
+scenario_type: positive
+lifecycle_steps:
+- Acquire a BASIC read-only user and attach an available Promo to the PGOnly merchant
+- Configure SimplifiedPaymentOffers with an empty promoCode, applyAvailablePromo=true,
+  and validatePromo=true to trigger auto-promo selection
+- Initialize transaction via InitTxn API and extract txnToken from the response
+- Build and submit a Native CREDIT_CARD order using OrderFactory.Native with the extracted
+  txnToken
+- Wait for the response page to load and poll TxnStatus until the transaction exits
+  pending state
+- 'Assert transaction success: non-empty txnId and bankTxnId, correct orderId, matching
+  txnAmount, and TXN_SUCCESS status'
+mandatory_assertions:
+- 'txnId: NON_EMPTY'
+- 'bankTxnId: NON_EMPTY'
+- orderId equals order created during InitTxn
+- txnAmount equals value from initTxnDTO body
+- status equals TXN_SUCCESS
+api_classes_used:
+- InitTxnDTO
+- InitTxn
+- OrderFactory
+- TxnStatus
+- SimplifiedPaymentOffers
+- Promo
+- Merchant
+- PaymentDTO
+merchant_type: PGOnly
+key_insight: The test validates the auto-promo 'new flow' where an empty promoCode
+  combined with applyAvailablePromo=true forces the gateway to select and apply an
+  eligible promo autonomously, meaning promo redemption must succeed end-to-end without
+  the consumer explicitly supplying a code.
+extracted_on: 2026-06-06

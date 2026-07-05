@@ -1,0 +1,44 @@
+golden_id: GT-036
+rank: 36
+class: scripts.Native.checkoutjs.UISanityCheckoutJS
+method: validatePCFforNB
+domain: CheckoutJS/UI
+scenario_type: positive
+lifecycle_steps:
+- Initialize transaction with FLAT_PCF merchant type, obtain txn token via InitTxn
+  API
+- Load merchant config, inject txn token, create CheckoutJS order and verify FPO endpoint
+  is called
+- Navigate to Net Banking tab on the cashier page and select ICICI bank from dropdown
+- Calculate expected PCF convenience fee (4.72% rate for NB) and assert displayed
+  fee matches via validateCommission with SoftAssertions
+- Click Pay Now and wait for ResponsePage to fully load
+- 'Assert all response fields: status, txnId, currency, MID, orderId, payment mode,
+  resp code, resp message, and txn amount'
+mandatory_assertions:
+- PCF convenience fee amount displayed in UI matches calculated 4.72% flat rate for
+  NB
+- bankTxnId is NON_EMPTY
+- currency equals INR
+- MID matches initTxnDTO body MID
+- orderId matches initTxnDTO body orderId
+- paymentMode equals NB
+- respCode equals 01
+- respMsg equals Txn Success
+- status equals TXN_SUCCESS
+- txnAmount matches initTxnDTO txnAmount (two decimal precision)
+api_classes_used:
+- InitTxnDTO
+- PaymentDTO
+- MerchantConfig
+- SoftAssertions
+- ResponsePage
+- CashierPageFactory
+providers:
+- ICICI
+merchant_type: FLAT_PCF
+key_insight: The test validates that the PCF (Payment Convenience Fee) amount rendered
+  in the CheckoutJS UI for Net Banking is calculated correctly at a flat 4.72% rate
+  before the user submits payment, making UI-level fee accuracy a hard gate for the
+  transaction flow.
+extracted_on: 2026-06-06

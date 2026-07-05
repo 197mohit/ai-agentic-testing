@@ -1,0 +1,130 @@
+# Regression Priority — ICICI Quick Checkout NB
+#
+# QC NB ke tiered regression scenarios.
+# Tier 0 har QC-related deployment pe chalti hai.
+#
+# Runtime usage:
+#   QAPlanAgent: test plan mein priority assign karne ke liye
+#   ContextTestAgent: deployment type identify karke tier load karne ke liye
+
+domain: netbanking
+subdomain: icici_qc
+artifact: regression_priority
+version: "1.0"
+retrieval_keys:
+  - QC regression
+  - regression priority
+  - Quick Checkout regression
+  - ICICI NB regression
+  - smoke QC
+
+# ─────────────────────────────────────────────────────────────
+# Tier 0 — Always run
+# ─────────────────────────────────────────────────────────────
+
+tier_0:
+  name: always_run
+  description: >
+    Har QC-related deployment pe mandatory.
+    Yeh fail hone par deployment block karna chahiye.
+  scenarios:
+
+    fallback_asymmetry:
+      - "QC disabled by bank: OTP-bank-page → silent fallback (normal NB, no error)"
+      - "QC disabled by bank: OTP-merchant-page (QCO) → explicit error response"
+      description: >
+        Yeh ek pair hai — sirf ek side test karna insufficient hai.
+        Dono OTP modes ka behavior verify karna zaroori hai.
+
+    registration:
+      - "Registration success: QCSTATUS=Y + FEDID + TOKEN in response"
+      - "Registration failure: QCSTATUS=N + FEDID absent + TOKEN absent in response"
+
+    security:
+      - "FEDID must NOT appear in any log after registration"
+      - "FEDID must NOT appear in any log after subsequent QC txn"
+
+    verification:
+      - "Verify URL called after registration (MD=V + QC=Y)"
+      - "QCSTATUS=N in verify → FEDID absent from verify response"
+
+    spid:
+      - "Missing SPID in registration → treated as normal NB (not QC)"
+      - "Missing SPID in QCO → explicit error (NOT silent fallback)"
+
+# ─────────────────────────────────────────────────────────────
+# Tier 1 — QC flow change
+# ─────────────────────────────────────────────────────────────
+
+tier_1:
+  name: qc_flow_change
+  trigger: "Any change to QC registration flow, subsequent txn, or OTP handling"
+  scenarios:
+    registration_params:
+      - "QC=N → normal NB (no registration)"
+      - "REG=X (invalid) → normal NB"
+      - "CG=Y → BID in response; CG=N → no BID"
+      - "All mandatory params present → registration attempted"
+      - "Optional SESID/DEVID/CUSTID missing → registration not broken"
+    subsequent_bank_page:
+      - "Valid FEDID + TOKEN → QC payment page shown directly"
+      - "Invalid FEDID → silent fallback to normal auth"
+      - "Invalid TOKEN → silent fallback to normal auth"
+      - "Merchant not enabled → silent fallback"
+    subsequent_merchant_page:
+      - "QCO happy path → TRANID in response"
+      - "QCO with invalid FEDID → explicit error"
+      - "QCP with correct TRANID + OTP → BID in response"
+      - "QCP with wrong OTP → STATUS=FAILED"
+      - "QCP with wrong TRANID → STATUS=FAILED"
+
+# ─────────────────────────────────────────────────────────────
+# Tier 2 — SPID or param change
+# ─────────────────────────────────────────────────────────────
+
+tier_2:
+  name: spid_or_param_change
+  trigger: "SPID update, param format change, or new sub-merchant onboarding"
+  scenarios:
+    spid_per_mode:
+      - "Missing SPID: bank page → silent fallback"
+      - "Missing SPID: QCO → explicit error"
+      - "Missing SPID: QCP → explicit error"
+      - "Invalid SPID format → per-mode handling"
+    param_boundaries:
+      - "FEDID > 20 chars → validation"
+      - "TOKEN > 20 chars → validation"
+      - "OTP > 6 chars → validation"
+      - "TRANID reuse → failure"
+      - "CRN != INR → error"
+
+# ─────────────────────────────────────────────────────────────
+# Priority matrix
+# ─────────────────────────────────────────────────────────────
+
+priority_matrix:
+  any_qc_deployment:      [tier_0]
+  qc_flow_change:         [tier_0, tier_1]
+  spid_or_param_change:   [tier_0, tier_2]
+  full_regression:        [tier_0, tier_1, tier_2]
+
+# ─────────────────────────────────────────────────────────────
+# The single most important regression scenario
+# ─────────────────────────────────────────────────────────────
+
+most_critical_scenario:
+  name: fallback_mode_asymmetry_pair
+  why: >
+    Yeh ek scenario hai jo sabse zyada miss hota hai aur production incidents cause karta hai.
+    OTP-bank-page pe QC disabled = silent fallback (user complete kar sakta hai normally).
+    OTP-merchant-page pe QC disabled = explicit error (payment blocked, merchant must handle).
+    Agar merchant sirf ek mode test kare → dusra mode production mein galat behave karega.
+  test_pair:
+    test_1:
+      flow: OTP_on_bank_page
+      condition: QC_disabled_by_bank
+      expected: normal_NB_flow_completes
+    test_2:
+      flow: OTP_on_merchant_page_QCO
+      condition: QC_disabled_by_bank
+      expected: explicit_error_response

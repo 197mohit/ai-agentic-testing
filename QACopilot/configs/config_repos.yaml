@@ -1,0 +1,47 @@
+# config_repos.yaml — Config repos for property update PRs
+#
+# These repos are used by ConfigPRWorker to update property files
+# when a Jira ticket contains config changes.
+#
+# repo_types:
+#   middleware    → middleware_pgp_qa  (base: release)
+#   resources     → resources_qa      (base: master)
+#   config_server → config-resource-server (base: <env>, restricted services only)
+
+config_repos:
+
+  middleware:
+    local_path: ~/pgRepos/middleware_pgp_qa
+    remote_url: git@bitbucket.org:ppslteam/middleware_pgp_qa.git
+    workspace: ppslteam
+    repo_slug: middleware_pgp_qa
+    base_branch: release
+    # Path pattern: pgp_{env}/{service}/appconf/{filename}
+    # Jira format:  <ServiceName>: /etc/appconf/<filename>
+    path_template: "pgp_{env}/{service}/appconf/{filename}"
+    jira_path_prefix: "/etc/appconf/"
+
+  resources:
+    local_path: ~/pgRepos/resources_qa
+    remote_url: git@bitbucket.org:ppslteam/resources_qa.git
+    workspace: ppslteam
+    repo_slug: resources_qa
+    base_branch: master
+    # Path pattern: pgp_{env}/{service}/project/{filename}
+    # Jira format:  <ServiceName>: /etc/appconf/project/<filename>
+    path_template: "pgp_{env}/{service}/project/{filename}"
+    jira_path_prefix: "/etc/appconf/project/"
+
+  config_server:
+    local_path: ~/pgRepos/config-resource-server
+    remote_url: git@bitbucket.org:paytmteam/config-resource-server.git
+    workspace: paytmteam
+    repo_slug: config-resource-server
+    # base_branch = env (e.g. ite, qa12) — set at runtime from POLLER_ENV / --env
+    base_branch_from_env: true
+    # Path pattern: {service}/{filename}
+    path_template: "{service}/{filename}"
+    # Only these services get config_server PRs:
+    allowed_services:
+      - pg-proxy-api-gateway
+      - upi-psp-processor

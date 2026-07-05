@@ -1,0 +1,57 @@
+# forbidden-tokens.yaml — refund-service
+#
+# Refund-service-specific forbidden patterns.
+# Global forbidden tokens (wrong PaymentDTO setters, etc.) live in test_impl_agent.py.
+
+forbidden:
+  # Ban the 6-param deprecated constructor — only when merchantKey is NOT present.
+  # The 7-param constructor (with merchantKey) is the correct one and must not be banned.
+  - token: "new RefundApi(mid,"
+    except_if_also_present: "merchantKey"
+    reason: >
+      The deprecated 6-param RefundApi(mid, orderId, refId, refundAmount, txnId, postConvFlag)
+      skips checksum signing. Always use the 7-param constructor:
+        new RefundApi(mid, merchantKey, orderId, refId, refundAmount, txnId, postConvFlag)
+
+  - token: ".getStatus()"
+    reason: >
+      RefundStatusHelper does not expose a getStatus() method. Use
+      validateSuccessRefund() / validateFailureRefund(respCode, respMsg) fluent
+      methods, or read response.jsonPath().getList("REFUND_LIST.STATUS").
+
+  - token: "REFUND_STATUS"
+    reason: >
+      Raw string literal — use Constants.PGPAPIResourcePath.REFUND_STATUS constant
+      instead of hardcoding path strings.
+
+  - token: "Thread.sleep("
+    reason: >
+      Never sleep manually in refund tests. RefundStatusHelper uses Awaitility polling
+      (poll every 5s, max 2min). Use RefundStatusHelper constructor which handles waiting.
+
+  - token: "validateRefundAllowedWithChecksum"
+    reason: >
+      This prerequisite call is required in every refund initiation test before the
+      actual RefundApi call. Missing it skips the merchant eligibility check.
+      Always add it in a prerequisite: block at the start of refund test methods.
+
+  - token: ".assertAll()"
+    apply_if_also_present: "RefundStatusV1Helper"
+    reason: >
+      RefundStatusV1Helper uses .asserAll() (single 't') — this is a typo in the source
+      code that cannot be changed. Do NOT "fix" it to assertAll(). Only applies when
+      using RefundStatusV1Helper; RefundStatusHelper correctly uses assertAll().
+
+  # executeAndReturn() does not exist on RefundApi or BaseApi — only execute() exists.
+  - token: "executeAndReturn()"
+    apply_if_also_present: "RefundApi"
+    reason: >
+      RefundApi does not have executeAndReturn(). BaseApi only exposes execute().
+      Use: Response response = new RefundApi(...).execute();
+
+  # executeTxnStatus() does not exist on TxnStatus — only execute() exists.
+  - token: "executeTxnStatus()"
+    reason: >
+      TxnStatus does not have executeTxnStatus(). Use execute() to get the Response:
+        Response resp = new TxnStatus(mid, orderId).execute();
+        String txnId = resp.jsonPath().getString("TXNID");

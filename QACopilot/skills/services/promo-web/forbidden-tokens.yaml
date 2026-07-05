@@ -1,0 +1,8 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: promotions-client is a client library, not pgp_automation.
+    message: Use promotions model/request classes; tests belong in promotions-automation-suite or src/test/java here.
+
+  - token: "CashierPage"
+    reason: UI checkout pages are not part of promotions-client.
+    message: Use HTTP client request models from com.paytm.promotions.model.*

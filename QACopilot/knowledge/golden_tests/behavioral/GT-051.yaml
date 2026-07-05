@@ -1,0 +1,27 @@
+golden_id: GT-051
+rank: 51
+class: scripts.Instaproxy.BankResponseServiceCoverageTest
+method: testPPSLDirectResponse_CC
+domain: callback_semantics
+scenario_type: callback
+lifecycle_steps:
+- Build PPSL Direct bank callback form parameters with CC payment mode, TXN_SUCCESS
+  status, dummy ORDERID/ESN, UDF_1 order reference, and synthetic txn metadata
+- POST URL-encoded form payload to Instaproxy /bankresponse/PPSLDIRECT/RESP endpoint
+- Verify the HTTP response status is one of the accepted callback handling outcomes
+mandatory_assertions:
+- HTTP response status code is in 200, 302, or 500
+api_classes_used:
+- BankResponseServiceAPI
+- Assertions
+providers:
+- PPSL
+merchant_type: null
+key_insight: This smoke coverage test treats 200, 302, and 500 as equally valid PPSL
+  Direct CC callback outcomes, so it validates endpoint reachability rather than strict
+  payment success semantics.
+extracted_on: 2026-06-06
+covers_business:
+  - CB-INV-001   # buildPPSLParams sets ORDERID = DUMMY_ESN (not orderId)
+  - CB-INV-002   # buildPPSLParams sets UDF_1 = DUMMY_ORDER (orderId goes here)
+  - CB-INV-003   # asserts isIn(200, 302, 500) — not strict isEqualTo(200)

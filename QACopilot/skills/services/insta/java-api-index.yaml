@@ -1,0 +1,117 @@
+# java-api-index.yaml — insta (instaproxy)
+# All paths relative to pgp_automation/src/main/java (or autumn_classes root).
+
+# Service-specific API wrapper classes
+# NB / ICICI flows (ProcessTxn → instaproxy bank request + BankResponse NB) reference these APIs.
+api_classes:
+  - com/paytm/api/Instaproxy/UPICreateOrder.java
+  - com/paytm/api/Instaproxy/ReqAuthUPICreateOrder.java
+  - com/paytm/api/Instaproxy/ReqVal.java
+  - com/paytm/api/Instaproxy/BankResponseServiceAPI.java
+  - com/paytm/api/Instaproxy/UPISecureResponse.java
+  - com/paytm/api/Instaproxy/withdrawRequest.java
+  - com/paytm/api/Instaproxy/withdrawStatus.java
+  - com/paytm/api/Instaproxy/OfflineTxnDataCreate.java
+  - com/paytm/api/Instaproxy/UpiPayment/InstaproxyUpiPaymentRequest.java
+  - com/paytm/api/InstaproxyHDFCIntentCallback.java
+  - com/paytm/api/nativeAPI/InitTxn.java
+  - com/paytm/api/nativeAPI/FetchPaymentOption.java
+  - com/paytm/api/ProcessTransactionV1.java
+  - com/paytm/api/TxnStatus.java
+
+# Service-specific DTO / request classes
+dto_classes:
+  - com/paytm/dto/instaproxy/upipayment/UpiPaymentRequestDTO.java
+  - com/paytm/dto/instaproxy/upipayment/UpiPaymentResponseDTO.java
+  - com/paytm/dto/instaproxy/upipayment/UpiPaymentResponseResultInfo.java
+  - com/paytm/dto/instaproxy/upipayment/UpiMbidConfigurationDetails.java
+  - com/paytm/dto/instaproxy/upipayment/UpiPaymentMerchantInfo.java
+  - com/paytm/dto/processTransactionV1/ProcessTxnV1Request.java
+  - com/paytm/dto/processTransactionV1/response/ProcessTxnV1Response.java
+  - com/paytm/dto/processTransactionV1/ExtendInfo.java
+  - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+  - com/paytm/dto/NativeDTO/InitTxn/response/InitTxnResponseDTO.java
+  - com/paytm/dto/NativeDTO/FetchPaymentOptionsDTO/FetchPaymentOptionsDTO.java
+  - com/paytm/dto/checkoutjs/MerchantConfig.java
+  # InitTxn ExtendInfo vs ProcessTxn ExtendInfo — different classes; QC uses ProcessTxn ExtendInfo below.
+  - com/paytm/dto/NativeDTO/InitTxn/ExtendInfo.java
+
+# Service-specific helper classes
+helper_classes:
+  - com/paytm/apphelpers/InstaproxyUpiPaymentPayload.java
+  - com/paytm/apphelpers/NativeHelpers.java
+  - com/paytm/apphelpers/CommonHelpers.java
+  - com/paytm/apphelpers/LogsValidationHelper.java
+  - com/paytm/apphelpers/PG2LogsValidationHelper.java
+
+# Shared framework classes (needed by all services)
+shared_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/pages/CashierPageFactory.java
+  - com/paytm/pages/CheckoutPage.java
+  - com/paytm/pages/ResponsePage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Autumn framework base classes
+# (relative to autumn/autumn/src/main/java)
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+# Impl-time subset (TestImplAgent first pass) — full index used by ContextTestAgent
+# QC / NB bundle: InitTxn → ProcessTxnV1 → ResponsePage/TxnStatus + BankResponse callbacks.
+minimal:
+  api_classes:
+    - com/paytm/api/Instaproxy/ReqVal.java
+    - com/paytm/api/Instaproxy/BankResponseServiceAPI.java
+    - com/paytm/api/nativeAPI/InitTxn.java
+    - com/paytm/api/nativeAPI/FetchPaymentOption.java
+    - com/paytm/api/ProcessTransactionV1.java
+    - com/paytm/api/TxnStatus.java
+  dto_classes:
+    - com/paytm/dto/processTransactionV1/ProcessTxnV1Request.java
+    - com/paytm/dto/processTransactionV1/response/ProcessTxnV1Response.java
+    - com/paytm/dto/processTransactionV1/ExtendInfo.java
+    - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+    - com/paytm/dto/NativeDTO/InitTxn/response/InitTxnResponseDTO.java
+    - com/paytm/dto/NativeDTO/FetchPaymentOptionsDTO/FetchPaymentOptionsDTO.java
+  helper_classes:
+    - com/paytm/apphelpers/NativeHelpers.java
+    - com/paytm/apphelpers/CommonHelpers.java
+    - com/paytm/apphelpers/LogsValidationHelper.java
+    - com/paytm/apphelpers/PG2LogsValidationHelper.java
+  shared_classes:
+    - com/paytm/appconstants/Constants.java
+    - com/paytm/LocalConfig.java
+    - com/paytm/pages/ResponsePage.java
+    - com/paytm/pages/CheckoutPage.java
+    - com/paytm/pages/CashierPageFactory.java
+  autumn_classes:
+    - com/paytm/framework/core/DriverManager.java
+
+# Service-specific rewrite rules — derived from forbidden-tokens.yaml reason fields.
+# Global rules (PaymentDTO setters etc.) live in skills/_shared/rewrite-rules.yaml.
+rewrite_rules:
+  # Source: forbidden-tokens.yaml → "Constants.PayMode does not have NET_BANKING; correct is NB"
+  - wrong: "Constants.PayMode.NET_BANKING"
+    correct: "Constants.PayMode.NB"
+    reason: "Constants.PayMode enum has NB not NET_BANKING"
+
+  # Source: forbidden-tokens.yaml → "validateSucessfullPCFTransactionviaICICINB (missing one s)"
+  - wrong: "validateSuccessfulPCFTransactionviaICICINB"
+    correct: "validateSucessfullPCFTransactionviaICICINB"
+    reason: "Intentional typo in source — one 's' missing, match it exactly"
+
+  - wrong: "validateSuccessfullPCFTransactionviaICICINB"
+    correct: "validateSucessfullPCFTransactionviaICICINB"
+    reason: "Intentional typo in source — one 's' missing, match it exactly"
+
+  # Source: forbidden-tokens.yaml → "Use import com.paytm.dto.processTransactionV1.ExtendInfo"
+  - wrong: "import com.paytm.dto.NativeDTO.InitTxn.ExtendInfo"
+    correct: "import com.paytm.dto.processTransactionV1.ExtendInfo;"
+    reason: "Wrong ExtendInfo — NativeDTO.InitTxn.ExtendInfo incompatible with ProcessTxnV1"

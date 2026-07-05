@@ -1,0 +1,20 @@
+# forbidden-tokens.yaml — UI (CheckoutJS)
+#
+# UI/CheckoutJS-specific forbidden patterns.
+# Global forbidden tokens live in test_impl_agent.py.
+
+forbidden:
+
+  - id: CHAINED_VOID_WAIT
+    pattern: '\.(waitUntilClickable|waitUntilLoads)\(\)\.\w'
+    message: >
+      waitUntilClickable() and waitUntilLoads() return void — they cannot be chained.
+      Always call them as a standalone statement, then call the next action on the
+      element again in a separate statement.
+    fix: |
+      // WRONG:
+      cashierPage.tabUPI().waitUntilClickable().click();
+
+      // CORRECT:
+      cashierPage.tabUPI().waitUntilClickable();
+      cashierPage.tabUPI().click();

@@ -1,0 +1,12 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: AOA automation uses BaseApi helpers, not pgp_automation.
+    message: Extend patterns from com.paytm.apirequestbuilders.emi.*Helper.
+
+  - token: "OrderFactory"
+    reason: Not on aoa-automation-qa classpath.
+    message: Use OrderCheckoutHelper and testdata under com.paytm.testdata.affordability.*
+
+  - token: "TxnStatus"
+    reason: PG txn status is pgp_automation-specific.
+    message: Use ATS order query helpers and DB validators.

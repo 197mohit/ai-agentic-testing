@@ -1,0 +1,5 @@
+# Do not install from this path — use the canonical files instead:
+#   QACopilot/requirements.txt          (from repo root)
+#   QACopilot/platform/requirements.txt (from platform/)
+#
+# See QACopilot/requirements.txt for full annotated dependency list.

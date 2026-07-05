@@ -1,0 +1,116 @@
+# Coverage Ontology — UI (CheckoutJS)
+#
+# Semantic test coverage dimensions define karta hai.
+# File-based tracking nahi — behavior-based tracking.
+#
+# LLM is file ko use kare:
+# 1. Kaunse dimensions cover karne hain identify karne ke liye
+# 2. Duplicate tests avoid karne ke liye (same dimension combo = same coverage)
+# 3. Missing variants ke liye specifically tests generate karne ke liye
+#
+# Coverage key format: "UI:{flow}:{dimension_combo}"
+
+version: "1.0"
+service: UI
+
+dimensions:
+  payment_mode:
+    values:
+      UPI_COLLECT:  { label: "UPI Collect (VPA enter karo)", priority: P0 }
+      UPI_INTENT:   { label: "UPI Intent (deep-link app)", priority: P0 }
+      NB:           { label: "Net Banking", priority: P0 }
+      CARD_CC:      { label: "Credit Card", priority: P0 }
+      CARD_DC:      { label: "Debit Card", priority: P1 }
+      EMI:          { label: "EMI on Card", priority: P0 }
+      WALLET:       { label: "Paytm Wallet", priority: P1 }
+      POSTPAID:     { label: "Paytm Postpaid / BNPL", priority: P1 }
+      SAVED_CARD:   { label: "Saved card (tokenized)", priority: P2 }
+      MANDATE:      { label: "Bank Mandate / Subscription", priority: P2 }
+
+  merchant_type:
+    values:
+      PGOnly:        { label: "Standard PG merchant", priority: P0 }
+      PPBL_NB_PCF:   { label: "PCF ICICI NB merchant", priority: P1, note: "Hybrid OrderFactory + tabNetBanking flow" }
+      UPIPUSHPG2:    { label: "UPI PG2 (QC + NB)", priority: P1, note: "Requires UPIPG2FF4JCONFIGUSER label" }
+      AddnPay:       { label: "AddnPay postpaid merchant", priority: P1 }
+      HybridMerchant: { label: "Generic hybrid", priority: P2 }
+
+  flow_type:
+    values:
+      happy_path:        { label: "Successful payment end-to-end", priority: P0 }
+      payment_failure:   { label: "Payment declined/failed", priority: P1 }
+      emi_plan_display:  { label: "EMI plans visible aur selectable", priority: P1 }
+      bank_not_supported: { label: "Bank EMI supported nahi (empty plan list)", priority: P1 }
+      offer_applied:     { label: "Discount/offer applied on checkout", priority: P2 }
+      guest_checkout:    { label: "Bina login ke payment", priority: P1 }
+      autologin:         { label: "Pre-authenticated token flow", priority: P2 }
+      element_iframe:    { label: "Merchant-embedded iFrame checkout", priority: P2 }
+      redirection:       { label: "CashierPage redirection flow", priority: P1 }
+
+  scenario:
+    values:
+      success:           { priority: P0 }
+      failure:           { priority: P1 }
+      timeout:           { priority: P2 }
+      duplicate_txn:     { priority: P2 }
+      page_reload:       { priority: P2 }
+
+  nb_bank:
+    values:
+      ICICI:  { priority: P0 }
+      HDFC:   { priority: P1 }
+      SBI:    { priority: P1 }
+      AXIS:   { priority: P2 }
+      PNB:    { priority: P2 }
+
+  emi_tenure:
+    values:
+      "3":  { priority: P0 }
+      "6":  { priority: P0 }
+      "9":  { priority: P1 }
+      "12": { priority: P1 }
+      "18": { priority: P2 }
+      "24": { priority: P2 }
+    note: "Available tenures FetchPayInstrument se check karo — hardcode mat karo"
+
+coverage_rules:
+
+  - name: "EMI ticket ke liye minimum coverage"
+    trigger: "Ticket mein 'EMI' ya 'emi' mention ho"
+    minimum_required:
+      - "UI:emi_flow:happy_path:PGOnly (koi bhi available tenure)"
+      - "UI:emi_flow:bank_not_supported:PGOnly (empty plan list negative test)"
+      - "UI:emi_flow:plan_display:PGOnly (plans visible hain aur correct count)"
+    note: >
+      Sirf ek happy path kafi nahi hai. EMI tickets mein plan display aur
+      bank-not-supported ZAROOR cover karo.
+
+  - name: "NB ticket ke liye minimum coverage"
+    trigger: "Ticket mein 'NB' ya 'Net Banking' mention ho"
+    minimum_required:
+      - "UI:nb_flow:happy_path:PGOnly:ICICI"
+      - "UI:nb_flow:happy_path:PPBL_NB_PCF:ICICI (agar PCF mention hai)"
+    note: "PCF aur standard NB alag flows hain — dono mention hone par dono test karo"
+
+  - name: "UPI ticket ke liye minimum coverage"
+    trigger: "Ticket mein 'UPI' mention ho"
+    minimum_required:
+      - "UI:upi_collect:happy_path:PGOnly"
+      - "UI:upi_intent:happy_path:PGOnly (agar intent mention ho)"
+
+semantic_dedup_rules:
+  description: >
+    Agar ek behavior already covered hai toh same test DUBARA mat generate karo.
+    Coverage check karo pehle — sirf MISSING dimensions ke liye generate karo.
+  examples:
+    - already_covered: "UI:nb_flow:happy_path:PGOnly:ICICI"
+      do_not_generate: "Ek aur generic ICICI NB happy path test"
+      instead_generate: "UI:nb_flow:happy_path:PGOnly:HDFC (different bank) ya UI:nb_flow:failure:PGOnly:ICICI"
+
+generation_targeting:
+  instruction: >
+    Jab EMI ya NB ya UPI ticket aaye, pehle check karo:
+    1. Kaunse dimensions already covered hain (coverage graph se)
+    2. Kaunsi combinations MISSING hain
+    3. Missing combinations ke liye tests generate karo
+    4. Generic "happy path" sirf tab generate karo jab base case bhi missing ho

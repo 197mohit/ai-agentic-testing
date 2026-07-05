@@ -1,0 +1,47 @@
+golden_id: GT-039
+rank: 39
+class: scripts.Refund
+method: successfulPGOnlyCCRefund
+domain: Smoke
+scenario_type: refund
+lifecycle_steps:
+- Validate refund eligibility with checksum for PGOnly_PG2_Refund merchant as a prerequisite
+- Create a PGOnly order via OrderFactory and render the checkout page
+- Complete payment using Credit Card (CC) mode through the CashierPage
+- Assert all response page fields including status, amounts, gateway, bank, and checksum
+- Fetch transaction status via PGPHelpers and assert txnId non-empty and success response
+- Initiate refund request using mid, merchantKey, and orderId from the order
+mandatory_assertions:
+- 'BANK_TXN_ID: NON_EMPTY'
+- 'CURRENCY: INR'
+- 'MID: matches orderDTO MID'
+- 'ORDER_ID: matches orderDTO ORDER_ID'
+- 'PAYMENT_MODE: CC'
+- 'RESP_CODE: 01'
+- 'RESP_MSG: Txn Success'
+- 'STATUS: TXN_SUCCESS'
+- 'TXN_AMOUNT: matches orderDTO amount formatted to two decimal places'
+- 'TXN_DATE: matches current date'
+- 'TXN_ID: NON_EMPTY'
+- 'GATEWAY_NAME: HDFC'
+- 'BANK_NAME: HDFC'
+- 'CHECKSUM: valid against PGOnly_PG2_Refund merchant key'
+- 'RESPONSE_PAGE_PARAMETERS: all standard params present'
+- 'TXN_STATUS.txnId: NON_EMPTY'
+- 'TXN_STATUS: success response'
+api_classes_used:
+- OrderFactory.PGOnly
+- OrderDTO
+- CashierPageFactory
+- ResponsePage
+- TxnStatus
+- PGPHelpers
+- CommonHelpers
+providers:
+- HDFC
+merchant_type: PGOnly_PG2_Refund
+key_insight: The test enforces a prerequisite checksum validation before any order
+  is created, ensuring the merchant is refund-eligible; refund initiation only proceeds
+  after both UI response-page assertions and a backend TxnStatus API assertion confirm
+  the original CC payment succeeded.
+extracted_on: 2026-06-06

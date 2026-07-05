@@ -1,0 +1,69 @@
+_meta:
+  description: pgp_automation test architecture — inheritance, lifecycle, patterns
+  source: Derived from PROJECT_CONTEXT.md + source analysis
+inheritance_chain:
+  description: Every test class must follow this chain
+  chain: BaseTest (autumn) → PGPBaseTest (pgp_automation) → YourTestClass
+  declaration: public class YourTest extends PGPBaseTest { }
+  import: import com.paytm.base.test.PGPBaseTest;
+test_method_anatomy:
+  required_annotations:
+  - '@Test'
+  optional_annotations:
+  - '@Parameters'
+  - '@Owner'
+  - '@Feature'
+  - '@Step'
+  typical_structure:
+  - 1. prerequisite block (validateRefundAllowed, etc.)
+  - 2. order creation (OrderFactory.X.build())
+  - 3. payment execution (cashierPage.payBy() or API call)
+  - 4. assertions (TxnStatus poll + validate + AssertAll)
+  - '5. optional: refund or reconciliation steps'
+order_creation_patterns:
+  PGOnly: new OrderFactory.PGOnly(MerchantType.PGOnly, theme).build()
+  WalletOnly: new OrderFactory.WalletOnly(MerchantType.WalletOnly, theme, user).build()
+  Hybrid: new OrderFactory.Hybrid(MerchantType.Hybrid, theme, user).build()
+  with_amount: new OrderFactory.PGOnly(MerchantType.PGOnly, theme).setTXN_AMOUNT("10.50").build()
+  note: Always use Constants.MerchantType enum — never raw MID strings
+user_management:
+  acquire: User user = userManager.acquire(Label.BASIC);
+  release: // Auto-released in @AfterMethod — do NOT call release() manually
+  with_balance: User user = userManager.acquire(Label.WALLETBALANCE);
+  note: If user not available → SkipException thrown by FailureHandlingListener automatically
+payment_execution:
+  UI_flow:
+  - CashierPage cashierPage = CashierPageFactory.getCashierPage(theme);
+  - cashierPage.payBy(PayMode.CC);  // or DC, NB, UPI, WALLET
+  API_flow:
+  - // Use specific API class extending BaseApi
+  - SomePaymentApi api = new SomePaymentApi();
+  - api.buildRequest(params...);
+  - Response response = api.executeAndReturn();
+suite_xml_structure:
+  location: pgp_automation/testsuite/
+  run_command: mvn test -DsuiteXmlFile=testsuite/YourSuite.xml -Pautomation
+  minimal_structure:
+  - <suite name="your-suite">
+  - '  <test name="Test Name">'
+  - '    <classes>'
+  - '      <class name="scripts.YourPackage.YourTest"/>'
+  - '    </classes>'
+  - '  </test>'
+  - </suite>
+parallel_execution:
+  thread_safe: DriverManager uses ThreadLocal — tests are thread-safe by design
+  user_pool: ResourceManager ensures each thread gets a unique User
+  caution: Static variables in test classes break parallel execution — avoid
+known_groups:
+  smoke: Fast, critical path tests — run in smoke suite
+  bug: Known broken — FailureHandlingListener converts failure to SKIP
+  to_be_fixed: Skipped before invocation
+reporting:
+  allure_annotations:
+  - '@Feature'
+  - '@Owner'
+  - '@Step'
+  - '@Issue'
+  step_logging: report.info("step message")  // logs to both Allure and ReportPortal
+  note: report is inherited from PGPBaseTest as Reporter.report

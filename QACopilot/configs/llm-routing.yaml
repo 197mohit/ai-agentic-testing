@@ -1,0 +1,99 @@
+# LLM routing — provider chains, phase tiers, Opus governance.
+# Override chain: QACOPILOT_LLM_CHAIN=cursor_first|cursor_only|claude_only
+# Override mode: QACOPILOT_EXECUTION_MODE=local_dev|ci
+
+execution_mode: local_dev  # local_dev | ci
+
+chains:
+  cursor_first:
+    - cursor_auto
+    - claudecode_sonnet
+    - claudecode_haiku
+    - claude_api
+    - openai
+    - gemini
+    - ollama
+
+  claude_only:
+    - claudecode_sonnet
+    - claudecode_haiku
+    - claude_api
+    - openai
+    - gemini
+    - ollama
+
+  # No fallback — every phase uses cursor_auto only (requires CURSOR_API_KEY + Node bridge).
+  cursor_only:
+    - cursor_auto
+
+# Default chain when QACOPILOT_LLM_CHAIN is unset.
+# cursor_first: cursor_auto (composer-2) → claudecode → claude_api → ...
+default_chain: cursor_first
+
+# CI / headless: skip cursor_auto (set via execution_mode: ci)
+ci_chain: claude_only
+
+phases:
+  diff_summary:
+    tier: haiku
+    allow_opus: false
+  qa_plan_basic:
+    tier: sonnet
+    allow_opus: false
+  context_test_plan:
+    tier: sonnet
+    allow_opus: false
+  testcase_generation:
+    tier: sonnet
+    allow_opus: false
+    # cursor_only times out on large batches — fall back to Claude Code / API
+    chain: cursor_first
+  repair_patch:
+    tier: haiku
+    allow_opus: false
+  compile_repair:
+    tier: haiku
+    allow_opus: false
+    # cursor_auto crashes on multi-repair batches (MaxListeners / exit-9 OOM).
+    # cursor_first falls back to claudecode_sonnet → claude_api → ... if cursor fails.
+    chain: cursor_first
+  memory_update:
+    tier: haiku
+    allow_opus: false
+  architecture_analysis:
+    tier: opus
+    allow_opus: true
+  semantic_coverage_reasoning:
+    tier: opus
+    allow_opus: true
+  adaptive_learning_governance:
+    tier: opus
+    allow_opus: true
+  # Phase 0: generate pgp_automation wrapper classes for new service endpoints.
+  # sonnet tier — needs reasoning for API pattern matching but not full Opus power.
+  # cursor_first: cursor can handle simple wrapper generation; falls back to Claude.
+  api_wrapper_generation:
+    tier: sonnet
+    allow_opus: false
+    chain: cursor_first
+
+opus_only_phases:
+  - architecture_analysis
+  - semantic_coverage_reasoning
+  - adaptive_learning_governance
+  - multi_jira_risk_analysis
+  - failure_root_cause_deep
+
+cursor_auto:
+  # Default Cursor model. Override: CURSOR_MODEL=composer-2
+  model: composer-2
+  # With chunked batches of ≤3 methods, 600s is sufficient per chunk.
+  # Reduces MAXPOLL risk (was 900s × N chunks, could exceed 1200s group timeout).
+  # Override: CURSOR_LLM_TIMEOUT_SECONDS=600
+  timeout_seconds: 600
+  # Working directory for local Agent.prompt (default: QACopilot platform root)
+  # Override: CURSOR_LLM_CWD=/path/to/pgp_automation
+
+observability:
+  log_fallback: true
+  log_selection: true

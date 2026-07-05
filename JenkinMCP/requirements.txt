@@ -1,0 +1,2 @@
+# JenkinMCP repo root — delegates to the Python package under jenkins-agent/
+-r jenkins-agent/requirements.txt

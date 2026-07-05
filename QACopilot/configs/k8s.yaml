@@ -1,0 +1,51 @@
+# QACopilot — Kubernetes / ArgoCD deployment verification configuration
+#
+# Credentials via .env (never hardcode here):
+#   ARGOCD_USERNAME=qa_agent_user
+#   ARGOCD_PASSWORD=<value>
+
+argocd:
+  url: "https://argocd.pgnonprod.paytmpayments.in"
+  # App name is computed at runtime: {env}-pg-{slug}
+  # e.g. qa8 + instaproxy → "qa8-pg-instaproxy"
+  #      ite + theia       → "ite-pg-theia"
+  app_name_template: "{env}-pg-{slug}"
+  token_ttl: 82800    # seconds — refresh after 23h (before 24h ArgoCD default expiry)
+
+verification:
+  verify_image_tag: true   # Check 3: expected tag in status.summary.images[]
+  verify_argocd: true      # Check 1+2: health + sync status
+  verify_pod_health: true  # Check 4: all pods Healthy in resource-tree
+  max_retries: 20          # 20 attempts × retry_interval = 10 min total window
+  retry_interval: 30       # seconds between ArgoCD poll attempts
+  # Default ECR tag: {profile}-{jenkins_parent_build}_{docker_child_build}
+  # e.g. instaproxy:openstackqa-5316_3639 (Profile from Jenkins, builds from pipeline)
+  image_tag_template: "{profile}-{jenkins_build}_{docker_build}"
+  docker_subjob_hint: "Build-And-Deploy-Docker"
+
+# Per-service ArgoCD slug (key must match services.yaml key exactly)
+services:
+  insta:
+    argocd_slug: "instaproxy"
+    image_tag_template: "{profile}-{jenkins_build}_{docker_build}"
+  theia:
+    argocd_slug: "theia"
+  merchant-status:
+    argocd_slug: "merchant-status"
+  refund-service:
+    argocd_slug: "refund"
+  upi-psp-processor:
+    argocd_slug: "upi-psp-processor"
+    image_tag_template: "{profile}-{jenkins_build}_{docker_build}"
+  # CheckoutJS (ui) deploys trigger pod restarts for merchantpgpui and theia apps.
+  # There is no dedicated ArgoCD app for checkoutjs — verification delegates to these two.
+  # skip_tag_check: true because checkoutjs is Node.js (no ECR Docker image tag to verify).
+  ui:
+    verify_as:
+      - merchant-pgpui
+      - theia
+    skip_tag_check: true
+  # merchant-pgpui ArgoCD slug — app name pattern: {env}-pg-merchantpgpui
+  merchant-pgpui:
+    argocd_slug: "merchantpgpui"
+    skip_tag_check: true

@@ -1,0 +1,75 @@
+_meta:
+  domain: upi
+  description: UPI payment invariants — mandatory assertion obligations
+  payment_modes: [UPI, UPI_INTENT, UPI_COLLECT]
+  match_keywords: [upi, intent, collect, vpa, npci, psp, instaproxy]
+  source: GT-016 + GT-020 + GT-028 + GT-041 + knowledge/providers/axis.yaml + knowledge/framework/assertion_patterns.yaml
+  status: approved
+  written_by: Claude (derived from approved golden tests)
+  reviewed_by: ""
+
+invariants:
+  - id: UPI-INV-001
+    rule: executeUntilNotPending() is mandatory — UPI is an async flow
+    assert_method: txnStatus.executeUntilNotPending()
+    priority: P0
+    source: knowledge/framework/assertion_patterns.yaml txn_status_poll_until_not_pending
+    note: Never assert on a single execute() — UPI transaction may remain PENDING
+
+  - id: UPI-INV-002
+    rule: STATUS must equal TXN_SUCCESS
+    assert_method: validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString())
+    priority: P0
+    source: GT-016, GT-041, GT-028
+
+  - id: UPI-INV-003
+    rule: TXNID must be non-empty
+    assert_method: validateTxnId(ValidationType.NON_EMPTY)
+    priority: P0
+    source: GT-016, GT-028
+
+  - id: UPI-INV-004
+    rule: GATEWAYNAME must be asserted — provider-specific value
+    assert_method: validateGatewayName(<PROVIDER_GATEWAY>)
+    priority: P0
+    source: GT-020, GT-041
+    note: e.g. PTYBLI for UPI PSP flow, HDFC for HDFC UPI
+
+  - id: UPI-INV-005
+    rule: UPI collect flow — validate ProcessTxnV1 API response AND ResponsePage (dual-validation)
+    assert_fields:
+      processTxnV1:
+        - resultInfo.resultStatus == "S"
+        - resultInfo.resultCode == "0000"
+        - resultInfo.resultMsg == "Success"
+      responsePage:
+        - status == TXN_SUCCESS
+        - txnId is NON_EMPTY
+        - bankTxnId is NON_EMPTY
+    priority: P0
+    source: GT-016, knowledge/providers/axis.yaml AXIS-Q-001
+    note: Validating only ResponsePage masks API-layer failures
+
+  - id: UPI-INV-006
+    rule: BANKTXNID must be non-empty
+    assert_method: validateBankTxnId(ValidationType.NON_EMPTY)
+    priority: P1
+    source: GT-016, GT-028
+
+  - id: UPI-INV-007
+    rule: PAYMENTMODE must equal UPI
+    assert_method: validatePaymentMode("UPI")
+    priority: P1
+    source: GT-020, GT-028
+
+test_obligations:
+  to_claim_full_coverage:
+    - "Call executeUntilNotPending() before any assertion"
+    - "Assert STATUS == TXN_SUCCESS"
+    - "Assert TXNID is NON_EMPTY"
+    - "Assert GATEWAYNAME (provider-specific)"
+    - "For UPI collect: validate ProcessTxnV1 response AND ResponsePage"
+  common_missing_assertions:
+    - "Asserting on single execute() without poll — PENDING state missed"
+    - "Skipping ProcessTxnV1 response validation in collect flow"
+    - "GATEWAYNAME not asserted — silent provider mismatch"

@@ -1,0 +1,12 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: Promo automation uses TestBase, not pgp_automation PGPBaseTest.
+    message: Extend com.paytm.promotionsAutomationSuite.testBase.TestBase instead.
+
+  - token: "OrderFactory"
+    reason: PG checkout OrderFactory is not on the promotions-automation-suite classpath.
+    message: Use promotions client models and TestBase helpers for promo flows.
+
+  - token: "new TxnStatus("
+    reason: TxnStatus is pgp_automation-specific; not used in promo suite.
+    message: Assert promo API JSON responses directly or via CompareValidateResponse helpers.

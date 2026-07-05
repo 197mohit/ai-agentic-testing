@@ -1,0 +1,40 @@
+golden_id: GT-017
+rank: 17
+class: scripts.api.UPI.UPItransactionPG2
+method: upiPushPG2FullAsyncRefund
+domain: General/PG2
+scenario_type: refund
+lifecycle_steps:
+- Acquire a read-locked test user bound to the UPIPG2FF4JCONFIGUSER resource label
+- Initialize a transaction via InitTxn for merchant UPIPUSHPG2 with an env-prefixed
+  generated orderId
+- Validate FetchPayInstrument for UPI with autopay flag set to false using the returned
+  txnToken
+- Build and execute a ProcessTxnV1 request using UPI push channel, USRPWD auth mode,
+  and MPIN credential
+- Assert the ProcessTxnV1 response confirms a successful payment (ResultStatus=S,
+  ResultCode=0000, PAYMENTMODE=UPI, RESPCODE=01)
+- Initiate and validate a full asynchronous refund against the settled UPI Push PG2
+  transaction (truncated portion)
+mandatory_assertions:
+- ptcResponse.body.resultInfo.resultStatus == 'S'
+- ptcResponse.body.resultInfo.resultCode == '0000'
+- ptcResponse.body.resultInfo.resultMsg == 'Success'
+- ptcResponse.body.txnInfo.PAYMENTMODE == 'UPI'
+- ptcResponse.body.txnInfo.RESPCODE == '01'
+- assertPTCCommonResponse passes (orderId, txnToken correlation)
+api_classes_used:
+- InitTxnDTO
+- InitTxn
+- InitTxnResponseDTO
+- ProcessTxnV1Request
+- ProcessTxnV1Response
+- NativeHelpers
+- CommonHelpers
+- LocalConfig
+merchant_type: UPIPUSHPG2
+key_insight: UPI Push (collect) flow authenticates via MPIN with channelCode=push
+  and authMode=USRPWD, making the refund async — meaning the refund result cannot
+  be validated synchronously and requires a separate status-poll or callback assertion,
+  which is the critical non-obvious leg of this test.
+extracted_on: 2026-06-06

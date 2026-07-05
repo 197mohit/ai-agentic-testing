@@ -1,0 +1,58 @@
+service: savedcards
+
+entries:
+  - java_class: SavedCardHelpers
+    package: com.paytm.apphelpers
+    method_name: addCard
+    signature: "static void addCard(User user, String expMonth, String expYear, String cardNumber)"
+    description: "Add a saved card for a user. Always call deleteSavedCard first to clean prior state."
+    compile_success_weight: 1.0
+
+  - java_class: SavedCardHelpers
+    package: com.paytm.apphelpers
+    method_name: deleteSavedCard
+    signature: "static void deleteSavedCard(User user)"
+    description: "Delete all saved cards for user. MANDATORY before addCard to prevent stale card pollution."
+    compile_success_weight: 1.0
+
+  - java_class: SavedCardApi
+    package: com.paytm.api.saveCard
+    method_name: getSavedCardTokenTypeJWT
+    signature: "SavedCardApi getSavedCardTokenTypeJWT(String custId)"
+    description: "Build saved card fetch request with JWT token type. Chain .setContext() for SSO override, then .execute()."
+    compile_success_weight: 1.0
+
+  - java_class: FF4JFlags
+    package: com.paytm.utils.ff4j
+    method_name: enable
+    signature: "static void enable(String featureName)"
+    description: "Enable FF4J feature flag. MUST be paired with disable() in finally block."
+    compile_success_weight: 1.0
+
+  - java_class: FF4JFlags
+    package: com.paytm.utils.ff4j
+    method_name: disable
+    signature: "static void disable(String featureName)"
+    description: "Disable FF4J feature flag. Call in finally block after enable()."
+    compile_success_weight: 1.0
+
+  - java_class: FF4JFeatures
+    package: com.paytm.appconstants
+    method_name: SC_PLATFORMSAVEDCARDUSERID
+    signature: "static final String SC_PLATFORMSAVEDCARDUSERID"
+    description: "FF4J flag: controls whether cardNoLength is returned in saved card response. ON=returned, OFF=null."
+    compile_success_weight: 1.0
+
+  - java_class: SavedCardByMidCustId
+    package: com.paytm.api.coft.saveCard
+    method_name: buildRequest
+    signature: "SavedCardByMidCustId buildRequest(String mid, String custId, boolean filterTokenCards, String source, String jwt)"
+    description: "Build COFT saved card request. tokenType must be JWT. Source='test' for tests."
+    compile_success_weight: 1.0
+
+  - java_class: PGPHelpers
+    package: com.paytm.apphelpers
+    method_name: createJsonWebToken
+    signature: "static String createJsonWebToken(Map<String, String> tokenMap, PGPHelpers.ISSUER issuer, String key)"
+    description: "Create JWT for COFT requests. issuer=PGPHelpers.ISSUER.ts, key=LocalConfig.VALID_VAULT_JWT_KEY."
+    compile_success_weight: 1.0

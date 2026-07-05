@@ -1,0 +1,39 @@
+golden_id: GT-049
+rank: 49
+class: scripts.merchantStatus.MerchantStatusTests
+method: validateBinNumberforgetTxnStatusApiwithUPIIntentforUpiCreditCard
+domain: MerchantStatus
+scenario_type: positive
+lifecycle_steps:
+- Acquire a UPI PG FF4J-configured user and initialise a transaction of ₹200 via InitTxn
+  for MDR_FEE_ON_UPI_SUBTYPE merchant
+- Call FetchPaymentOptions with the txnToken and assert the options API returns success
+  (resultStatus=S, resultCode=0000)
+- Build and execute ProcessTxnV1Request in UPI_INTENT mode with payerPaymentInstrument=UPI_CREDIT_CARD
+  to obtain a UPI deeplink
+- Simulate the UPI bank callback/peon response with callbackpaymentInstrument=CREDIT_CARD
+  to complete the transaction
+- Invoke the getTxnStatus Merchant-Status API with the orderId and MDR_FEE_ON_UPI_SUBTYPE
+  mid
+- Assert that the BIN number field is present and correctly populated in the getTxnStatus
+  response, alongside transaction success fields
+mandatory_assertions:
+- body.resultInfo.resultStatus == 'S' in FetchPaymentOptions response
+- body.resultInfo.resultCode == '0000' in FetchPaymentOptions response
+- body.resultInfo.resultMsg == 'Success' in FetchPaymentOptions response
+- BIN number field is non-empty in getTxnStatus response
+- Transaction STATUS == TXN_SUCCESS in getTxnStatus response
+- ORDERID matches initiated orderId in getTxnStatus response
+api_classes_used:
+- InitTxn
+- FetchPaymentOption
+- ProcessTxnV1Request
+- UPISecureResponse
+- TxnStatus
+merchant_type: MDR_FEE_ON_UPI_SUBTYPE
+key_insight: UPI Credit Card transactions are routed via UPI Intent (payerPaymentInstrument=UPI_CREDIT_CARD)
+  but the bank callback arrives with CREDIT_CARD instrument type; this test uniquely
+  validates that the underlying card BIN number is correctly extracted and surfaced
+  in the getTxnStatus Merchant-Status API response — a field that is non-trivial to
+  propagate for UPI-routed card payments.
+extracted_on: 2026-06-06

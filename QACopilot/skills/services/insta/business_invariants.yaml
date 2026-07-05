@@ -1,0 +1,161 @@
+# Business Invariants — insta (instaproxy)
+#
+# Ye rules EVERY generated test case mein enforce hone chahiye.
+# LLM inhe "what MUST be true" ke roop mein treat kare — optional nahi hain.
+# Agar koi invariant violate ho toh test case invalid hai — generate nahi karna.
+#
+# Severity:
+#   P0 — Har test mein hona ZAROOR hai (compile pass bhi nahi hona chahiye bina iske)
+#   P1 — Happy-path aur callback tests mein mandatory
+#   P2 — Specific scenario tests mein mandatory
+
+version: "1.0"
+service: insta
+
+invariants:
+
+  # ── HTTP status rules ─────────────────────────────────────────────────────
+
+  - id: INV-INSTA-001
+    scope: bank_response_service
+    severity: P0
+    rule: >
+      BankResponseService endpoints KABHI strict HTTP 200 nahi dete.
+      Hamesha assert karo: Assertions.assertThat(resp.getStatusCode()).isIn(200, 302, 500)
+    why: >
+      302 = valid bank redirect (success path).
+      500 = error path (also valid test outcome).
+      Strict isEqualTo(200) → test flaky ho jaayega because real bank redirects 302 deta hai.
+    bad_pattern: "assertThat(resp.getStatusCode()).isEqualTo(200)"
+    good_pattern: "assertThat(resp.getStatusCode()).isIn(200, 302, 500)"
+
+  - id: INV-INSTA-002
+    scope: upi_create_order
+    severity: P0
+    rule: >
+      UPICreateOrder request body ZAROOR AES-encrypted hona chahiye.
+      Plaintext request bhejne par HTTP 500 milta hai — silently fail hota hai.
+      encryptRequest() call karna mandatory hai.
+    bad_pattern: "upiCreateOrder.getRequestSpecBuilder().setBody(upiCreateOrder.getRequest())"
+    good_pattern: |
+      String encryptedBody = upiCreateOrder.encryptRequest(upiCreateOrder.getRequest());
+      upiCreateOrder.getRequestSpecBuilder().setBody(encryptedBody);
+
+  # ── Async transaction rules ───────────────────────────────────────────────
+
+  - id: INV-INSTA-003
+    scope: all_payment_flows
+    severity: P0
+    rule: >
+      ProcessTxnV1 ke baad IMMEDIATELY TxnStatus assert NAHI karna — transaction async hai.
+      Hamesha TxnStatus.executeUntilNotPending() call karo pehle, fir validate karo.
+    why: "Immediate check → PENDING state milti hai → assertion fail → flaky test"
+    bad_pattern: |
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();
+    good_pattern: |
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString()).AssertAll();
+
+  - id: INV-INSTA-004
+    scope: all_payment_flows
+    severity: P0
+    rule: >
+      TxnStatus mein PENDING state pe assert NAHI karna chahiye.
+      PENDING ek intermediate state hai — terminal state nahi.
+      Test sirf TXN_SUCCESS ya TXN_FAILURE assert kare.
+    bad_pattern: "txnStatus.validateStatus(\"PENDING\")"
+
+  # ── Payment mode string rules ─────────────────────────────────────────────
+
+  - id: INV-INSTA-005
+    scope: nb_flows
+    severity: P0
+    rule: >
+      NET BANKING ke liye do alag strings hain — KABHI mix nahi karna:
+      ProcessTxnV1 → "NET_BANKING" (full string, uppercase with underscore)
+      BankResponseService params → "NB" (short form, 2 chars)
+      Dono ka scope alag hai — ek ko doosre ki jagah use karna runtime fail karega.
+    bad_example:
+      processTxn: "setPaymentMode(\"NB\")"
+      bankResponse: "params.put(\"PAYMENTMODE\", \"NET_BANKING\")"
+    good_example:
+      processTxn: "setPaymentMode(\"NET_BANKING\")"
+      bankResponse: "params.put(\"PAYMENTMODE\", \"NB\")"
+
+  # ── ID mapping rules ──────────────────────────────────────────────────────
+
+  - id: INV-INSTA-006
+    scope: bank_response_service
+    severity: P0
+    rule: >
+      BankResponseServiceAPI mein ORDERID = ESN hai, orderId NAHI.
+      Actual orderId UDF_1 field mein jaata hai.
+      Inka matlab alag hai — swap karne par TXN trace fail ho jaati hai.
+    bad_pattern: |
+      params.put("ORDERID", orderId);
+      params.put("UDF_1", esn);
+    good_pattern: |
+      params.put("ORDERID", esn);      // ESN — merchant surrogate ID
+      params.put("UDF_1", orderId);    // actual PG orderId
+
+  # ── Timestamp rules ───────────────────────────────────────────────────────
+
+  - id: INV-INSTA-007
+    scope: upi_create_order
+    severity: P1
+    rule: >
+      createTimestamp ZAROOR Unix epoch milliseconds mein hona chahiye.
+      System.currentTimeMillis() use karo — date string nahi.
+    bad_pattern: "\"2024-01-01T00:00:00\""
+    good_pattern: "String.valueOf(System.currentTimeMillis())"
+
+  # ── Constants rules ───────────────────────────────────────────────────────
+
+  - id: INV-INSTA-008
+    scope: nb_flows
+    severity: P1
+    rule: >
+      ICICI NB ke liye teeno Constants ALAG hain — ek doosre ki jagah use nahi karna:
+      Bank code (ProcessTxnV1): Constants.Bank.ICICI
+      Bank name (ResponsePage):  Constants.Bank.ICICINB
+      Gateway (TxnStatus):       Constants.Gateway.ICICI
+    note: "ResponsePage aur TxnStatus ke liye alag constants use hote hain — same nahi"
+
+  # ── ResponsePage chaining rules ───────────────────────────────────────────
+
+  - id: INV-INSTA-009
+    scope: ui_flows
+    severity: P0
+    rule: >
+      ResponsePage.waitUntilLoads() void return karti hai — KABHI chain nahi karna.
+      Pehle variable banao, waitUntilLoads() call karo, fir validate methods alag line pe.
+    bad_pattern: "new ResponsePage().waitUntilLoads().validatePaymentMode(\"NB\")"
+    good_pattern: |
+      ResponsePage responsePage = new ResponsePage();
+      responsePage.waitUntilLoads();
+      responsePage.validatePaymentMode("NB");
+      responsePage.validateGatewayName(Constants.Bank.ICICI.toString());
+      responsePage.assertAll();
+
+  # ── QC (Quick Checkout) security rules ────────────────────────────────────
+
+  - id: INV-INSTA-010
+    scope: qc_flows
+    severity: P1
+    rule: >
+      ICICI Corp NB QC flows mein FEDID aur TOKEN sensitive credentials hain.
+      Logs mein ye NAHI hone chahiye — inka presence security violation hai.
+      Hamesha assert karo: logs.doesNotContain("FEDID=").doesNotContain("TOKEN=")
+    applies_to: [qc_registration, qc_subsequent]
+
+  - id: INV-INSTA-011
+    scope: qc_flows
+    severity: P1
+    rule: >
+      QC subsequent payment mein REAL credentials use nahi karna — UAT mein nahi hain.
+      Hardcoded sentinels use karo:
+      String mockFedId = "MOCK_FED_ID_TEST"
+      String mockToken = "MOCK_TOKEN_TEST"
+      String mockMobile = "9999999999"

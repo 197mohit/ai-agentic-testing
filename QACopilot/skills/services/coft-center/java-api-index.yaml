@@ -1,0 +1,38 @@
+# java-api-index.yaml — coft-center (pgp_automation @ CoftServiceMaster)
+# Paths relative to pgp_automation/src/main/java
+
+api_classes:
+  - com/paytm/api/coft/saveCard/SavedCardByUserId.java
+  - com/paytm/api/coft/saveCard/SavedCardByMidCustId.java
+  - com/paytm/api/coft/saveCard/DeleteCardByMidCustId.java
+  - com/paytm/api/coft/saveCard/HanlerInternalBinInfo.java
+  - com/paytm/api/coft/saveCard/HandlerInternalDeleteBinUser.java
+  - com/paytm/api/saveCard/SavedCardApi.java
+
+dto_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/processTransactionV1/ProcessTxnV1Request.java
+  - com/paytm/dto/processTransactionV1/CoftConsent.java
+
+helper_classes:
+  - com/paytm/apphelpers/SavedCardHelpers.java
+  - com/paytm/apphelpers/PGPHelpers.java
+
+shared_classes:
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/LocalConfig.java
+  - com/paytm/base/test/PGPBaseTest.java
+
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+
+minimal:
+  api_classes:
+    - com/paytm/api/coft/saveCard/SavedCardByUserId.java
+    - com/paytm/api/coft/saveCard/SavedCardByMidCustId.java
+  helper_classes:
+    - com/paytm/apphelpers/SavedCardHelpers.java
+  dto_classes:
+    - com/paytm/dto/PaymentDTO.java
+  shared_classes:
+    - com/paytm/LocalConfig.java

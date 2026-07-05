@@ -1,0 +1,340 @@
+# Credit Card / Debit Card / EMI — all card-based UI checkout flows in pgp_automation.
+
+id: cc
+family: cards
+title: Credit Card, Debit Card, EMI (CC / DC / EMI / EMI_DC)
+priority: 30
+match_services: []
+match_keywords:
+  - Credit Card
+  - Debit Card
+  - PayMode.CC
+  - PayMode.DC
+  - PayMode.EMI
+  - EMI_DC
+  - setCreditCardNumber
+  - setDebitCardNumber
+  - HDFC_GUEST_CHECKOUT_ISSUER_CARD
+  - MASTER_CREDIT_CARD
+  - VISA
+  - Mastercard
+  - AMEX
+  - Bajaj Finserv
+  - BAJAJFN
+  - SavedCard
+  - SavedCardHelpers
+  - Tokenization
+  - EMIOnly
+reference_classes_for_examples:
+  - PGOnly
+  - CCBillPayment
+  - Seamless
+prompt_body: |
+  ## PROVIDER PACK: CREDIT CARD / DEBIT CARD / EMI
+
+  ---
+
+  ### Constants — cards, gateways, banks
+
+  **PaymentDTO card constants (use these — never hardcode card numbers in new tests):**
+
+  | Constant | Value | Use for |
+  |----------|-------|---------|
+  | `PaymentDTO.HDFC_GUEST_CHECKOUT_ISSUER_CARD` | `"4718650100010336"` | Default VISA HDFC CC / EMI CC |
+  | `PaymentDTO.MASTER_CREDIT_CARD` | `"5452260891234678"` | Mastercard CC |
+  | `PaymentDTO.AMEX_CREDIT_CARD_NUMBER_A` | `"379863297651006"` | AMEX CC |
+  | `PaymentDTO.AMEX_CREDIT_CARD_NUMBER_B` | `"370295061673669"` | AMEX CC (alt) |
+  | `PaymentDTO.EMI_CC` | `"4761360075860592"` | EMI credit card |
+  | `PaymentDTO.VISA_HDFC_EMI_CREDIT_CARD_NUMBER` | `"4718650100010336"` | EMI HDFC CC (same as HDFC_GUEST) |
+  | `PaymentDTO.CREDIT_CARD_FOR_FAILED_TXN` | `"4718650100030131"` | CC to trigger TXN_FAILURE |
+  | `PaymentDTO.BAJAJ_FINSERV_CREDIT_CARD_NUMBER` | `"2030400200341578"` | Bajaj Finserv CC |
+  | `PaymentDTO.ICICI_DEBIT_CARD_NUMBER` | `"5244519765781731"` | ICICI DC / EMI DC |
+  | `PaymentDTO.ICICI_CORPORATE_DEBIT_CARD_NUMBER` | `"4731765131526259"` | ICICI Corporate DC / EMI DC |
+  | `PaymentDTO.EXP_MONTH` | `"10"` | Expiry month (all cards unless overridden) |
+  | `PaymentDTO.EXP_YEAR` | `"2035"` | Expiry year (all cards unless overridden) |
+  | `PaymentDTO.Tokenization_Year` | `Year.now().getValue() + 1` | Tokenization flow expiry year |
+
+  **Gateways and bank names for CC/DC assertions:**
+
+  | Gateway constant | Bank constant | When used |
+  |-----------------|--------------|-----------|
+  | `Gateway.HDFC` | `Bank.HDFC` | Default HDFC CC/DC |
+  | `Gateway.HDFC` | `Bank.HDFCSC` | HDFC saved card |
+  | `Gateway.ICIE` | `"ICICI Bank"` (string) | ICICI EMI DC |
+  | `"BAJAJFN"` (string) | `"BAJAJFN"` (string) | Bajaj Finserv CC |
+
+  **Trigger amounts for failure tests:**
+  - `"99.98"` — triggers bank decline → `TXN_FAILURE`, respCode `"227"`
+  - `"99.84"` — used for retry limit tests (5 retries)
+
+  ---
+
+  ### Standard CC — UI checkout
+
+  `cashierPage.payBy(PayMode.CC)` with no PaymentDTO uses the default HDFC test card automatically.
+
+  ```java
+  // Minimal — default HDFC card
+  User user = userManager.getForWrite(Label.LOGIN);
+  OrderDTO orderDTO = new OrderFactory.PGOnly(MerchantType.PGOnly, theme)
+          .setTXN_AMOUNT("10").build();
+  checkoutPage.createOrder(orderDTO);
+  CashierPage cashierPage = CashierPageFactory.getCashierPage(theme);
+  cashierPage.payBy(PayMode.CC);
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  responsePage.validateBankTxnId(ValidationType.NON_EMPTY)
+          .validateCurrency("INR")
+          .validateMid(orderDTO.getMID())
+          .validateOrderId(orderDTO.getORDER_ID())
+          .validatePaymentMode("CC")
+          .validateRespCode("01")
+          .validateRespMsg("Txn Success")
+          .validateStatus("TXN_SUCCESS")
+          .validateTxnAmount(CommonHelpers.stringToDoubleWithTwoDigitAfterDecimalPoint(orderDTO.getTXN_AMOUNT()))
+          .validateTxnDate(new Date())
+          .validateTxnId(ValidationType.NON_EMPTY)
+          .validateGatewayName(Gateway.HDFC.toString())
+          .validateBankName(Bank.HDFC.toString())
+          .validateCheckSum(MerchantType.PGOnly.getKey())
+          .validateResponsePageParameters()
+          .assertAll();
+  TxnStatus txnStatus = new TxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+  txnStatus.executeUntilNotPending();
+  txnStatus.validateTxnId(ValidationType.NON_EMPTY)
+           .validateBankTxnId(ValidationType.NON_EMPTY)
+           .validateOrderid(orderDTO.getORDER_ID())
+           .validateTxnAmount(orderDTO.getTXN_AMOUNT())
+           .validateStatus("TXN_SUCCESS")
+           .validateTxnType("SALE")
+           .validateGatewayName(Gateway.HDFC.toString())
+           .validateRespCode("01")
+           .validateRespMsg("Txn Success")
+           .validateBankName(Bank.HDFC.toString())
+           .validateMid(orderDTO.getMID())
+           .validatePaymentMode("CC")
+           .validateRefundAmnt("0.00")
+           .validateTxnDate(new Date())
+           .validateStatusAPIParameters()
+           .AssertAll();
+  ```
+
+  To pay with a **specific card** — pass PaymentDTO:
+  ```java
+  cashierPage.payBy(PayMode.CC, new PaymentDTO().setCreditCardNumber(PaymentDTO.MASTER_CREDIT_CARD));
+  ```
+
+  To pay with a **fully specified card** (expiry + CVV):
+  ```java
+  PaymentDTO paymentDTO = new PaymentDTO();
+  paymentDTO.setCreditCardNumber(PaymentDTO.HDFC_GUEST_CHECKOUT_ISSUER_CARD);
+  paymentDTO.setExpMonth(PaymentDTO.EXP_MONTH);
+  paymentDTO.setExpYear(PaymentDTO.EXP_YEAR);
+  paymentDTO.setCvvNumber("123");
+  cashierPage.payBy(PayMode.CC, paymentDTO);
+  ```
+
+  ---
+
+  ### Standard DC — UI checkout
+
+  ```java
+  // Minimal — default card
+  cashierPage.payBy(PayMode.DC);
+
+  // With specific card
+  cashierPage.payBy(PayMode.DC, new PaymentDTO().setDebitCardNumber("4799475263852080"));
+  ```
+
+  TxnStatus for DC: `validatePaymentMode("DC")`, `validateGatewayName(Gateway.HDFC.toString())`,
+  `validateBankName(Bank.HDFC.toString())`.
+
+  ---
+
+  ### CC failure — bank decline
+
+  Use `setTXN_AMOUNT("99.98")` to trigger a bank decline:
+
+  ```java
+  OrderDTO orderDTO = new OrderFactory.PGOnly(MerchantType.PGOnly, theme)
+          .setTXN_AMOUNT("99.98").build();
+  checkoutPage.createOrder(orderDTO);
+  CashierPage cashierPage = CashierPageFactory.getCashierPage(theme);
+  cashierPage.payBy(PayMode.CC, new PaymentDTO().setCreditCardNumber(PaymentDTO.MASTER_CREDIT_CARD));
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  responsePage.validatePaymentMode("CC")
+          .validateRespCode("227")
+          .validateStatus("TXN_FAILURE")
+          .validateGatewayName(Gateway.HDFC.toString())
+          .validateBankName(Bank.HDFC.toString())
+          .assertAll();
+  ```
+
+  ---
+
+  ### EMI CC — credit card EMI
+
+  **MerchantType:** `MerchantType.EMIOnly` | **PayMode:** `PayMode.EMI`
+
+  ```java
+  User user = userManager.getForWrite(Label.LOGIN);
+  OrderDTO orderDTO = new OrderFactory.PGOnly(MerchantType.EMIOnly, theme)
+          .setSSO_TOKEN(user.ssoToken())
+          .setTXN_AMOUNT("10.00").build();
+  checkoutPage.createOrder(orderDTO);
+  CashierPage cashierPage = CashierPageFactory.getCashierPage(theme);
+  PaymentDTO paymentDTO = new PaymentDTO().setBankName("HDFC Bank");
+  paymentDTO.setCreditCardNumber(PaymentDTO.VISA_HDFC_EMI_CREDIT_CARD_NUMBER);
+  cashierPage.payBy(PayMode.EMI, paymentDTO);
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  TxnStatus txnStatus = new TxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+  txnStatus.executeUntilNotPending();
+  txnStatus.validateStatus("TXN_SUCCESS")
+           .validateTxnType("SALE")
+           .validateGatewayName(Gateway.HDFC.toString())
+           .validateRespCode("01")
+           .validateBankName(Bank.HDFC.toString())
+           .validatePaymentMode("EMI")
+           .validateRefundAmnt("0.00")
+           .validateStatusAPIParameters()
+           .AssertAll();
+  ```
+
+  ---
+
+  ### EMI DC — debit card EMI (ICICI)
+
+  **MerchantType:** `MerchantType.EMIOnly_DC` | **PayMode:** `PayMode.EMI_DC` | **Label:** `Label.EMIDC`
+
+  ```java
+  User user = userManager.getForWrite(Label.EMIDC);
+  OrderDTO orderDTO = new OrderFactory.PGOnly(MerchantType.EMIOnly_DC, theme)
+          .setSSO_TOKEN(user.ssoToken())
+          .setTXN_AMOUNT("10.00").build();
+  checkoutPage.createOrder(orderDTO);
+  CashierPage cashierPage = CashierPageFactory.getCashierPage(theme);
+  PaymentDTO paymentDTO = new PaymentDTO()
+          .setEmiCard(PaymentDTO.ICICI_DEBIT_CARD_NUMBER)
+          .setBankName("ICICI Bank")
+          .setMonth(3);
+  cashierPage.payBy(PayMode.EMI_DC, paymentDTO);
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  TxnStatus txnStatus = new TxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+  txnStatus.executeUntilNotPending();
+  txnStatus.validateStatus("TXN_SUCCESS")
+           .validateGatewayName(Gateway.ICIE.toString())
+           .validateRespCode("01")
+           .validateBankName("ICICI Bank")
+           .validatePaymentMode("EMI_DC")
+           .validateRefundAmnt("0.00")
+           .validateStatusAPIParameters()
+           .AssertAll();
+  ```
+
+  For Corporate ICICI DC EMI: use `PaymentDTO.ICICI_CORPORATE_DEBIT_CARD_NUMBER` instead.
+
+  ---
+
+  ### Saved card — add, pay, cleanup
+
+  ```java
+  // Setup: add card, then pay with it
+  User user = userManager.getForWrite(Label.BASIC);
+  SavedCardHelpers.deleteSavedCard(user);  // always clean first
+  PaymentDTO paymentDTO = new PaymentDTO();
+  SavedCardHelpers.addCard(user, paymentDTO.getExpMonth(), paymentDTO.getExpYear(),
+          paymentDTO.getDebitCardNumber());
+
+  // Pay with saved card (first in list)
+  cashierPage.payBy(PayMode.SAVED_CARD, paymentDTO);
+
+  // Pay with specific saved card by card number
+  cashierPage.payBy(PayMode.SAVED_CARD, paymentDTO, paymentDTO.getDebitCardNumber());
+  ```
+
+  TxnStatus: `validatePaymentMode("DC")`, `validateBankName(Bank.HDFCSC.toString())` for HDFC saved card.
+
+  For tokenization tests:
+  ```java
+  SavedCardHelpers.addCardOnMidCustId(MerchantType.PGOnly, custId,
+          paymentDTO.getExpMonth(), PaymentDTO.Tokenization_Year,
+          paymentDTO.getCreditCardNumber());
+  ```
+
+  ---
+
+  ### MerchantType selection for card flows
+
+  | Scenario | MerchantType | OrderFactory | Label |
+  |----------|-------------|--------------|-------|
+  | Standard CC/DC (guest) | `MerchantType.PGOnly` | `OrderFactory.PGOnly` | Not required |
+  | Standard CC/DC (logged in) | `MerchantType.NATIVE_HYBRID` or `PGOnly` | `OrderFactory.PGOnly` + `setSSO_TOKEN(user.ssoToken())` | `Label.LOGIN` |
+  | EMI CC | `MerchantType.EMIOnly` | `OrderFactory.PGOnly` + `setSSO_TOKEN` | `Label.LOGIN` |
+  | EMI DC (ICICI) | `MerchantType.EMIOnly_DC` | `OrderFactory.PGOnly` + `setSSO_TOKEN` | `Label.EMIDC` |
+  | Seamless CC | `MerchantType.Seamless_Hybrid_Onus` | `OrderFactory.Seamless(..., "CC", user)` | `Label.BASIC` |
+  | Seamless DC | `MerchantType.Seamless_Hybrid_Onus` | `OrderFactory.Seamless(..., "DC", user)` | `Label.BASIC` |
+  | CC Bill Payment | `MerchantType.PGOnly` | `OrderFactory.CCBillPayment` + `setCC_BILL_NO(ccBillNo)` | `Label.BASIC` |
+  | Retry (CC/DC/Saved) | `MerchantType.PGOnly_Retry` | `OrderFactory.CCBillPayment` or `PGOnly` | `Label.BASIC` |
+
+  ---
+
+  ### CC Bill Payment — additional setup
+
+  CC Bill Payment requires a bill token fetched before order creation:
+
+  ```java
+  PaymentDTO paymentDTO = new PaymentDTO();
+  String ccBillNo = PGPHelpers.getCCBillPaymentToken(
+          paymentDTO.getCreditCardNumber(), user.ssoToken());
+  OrderDTO orderDTO = new OrderFactory.CCBillPayment(MerchantType.PGOnly, theme, user)
+          .setTXN_AMOUNT("1.00")
+          .setCC_BILL_NO(ccBillNo)
+          .build();
+  ```
+
+  ---
+
+  ### CRITICAL: ResponsePage — full validator chain for CC
+
+  `validateResponsePageParameters()` is a composite check — call it when the test is a full E2E
+  regression (validates checksum, currency, format). Omit it for lightweight assertions.
+
+  `validateCheckSum(MerchantType.PGOnly.getKey())` requires the merchant key — use the correct
+  `MerchantType` constant's `.getKey()`, not a hardcoded string.
+
+  ---
+
+  ### Forbidden patterns — will cause compile error
+
+  | Pattern | Why | Fix |
+  |---------|-----|-----|
+  | `paymentDTO.setCardNumber(...)` | No such method | Use `setCreditCardNumber()` or `setDebitCardNumber()` |
+  | `paymentDTO.setExpiryMonth(...)` | No such method | Use `setExpMonth(String)` |
+  | `paymentDTO.setExpiryYear(...)` | No such method | Use `setExpYear(String)` |
+  | `paymentDTO.setCardCVV(...)` | No such method | Use `setCvvNumber(String)` |
+  | `cashierPage.payBy(PayMode.EMI_DC, paymentDTO)` with `MerchantType.EMIOnly` | Wrong merchant type for DC EMI | Use `MerchantType.EMIOnly_DC` for debit card EMI |
+  | `userManager.getForWrite(Label.LOGIN)` for seamless | Seamless uses `Label.BASIC` | Use `Label.BASIC` for seamless/seamless-hybrid flows |
+  | `PaymentDTO.setEmiCard(...)` for CC EMI | `setEmiCard` is for DC EMI only | For CC EMI use `setCreditCardNumber()` + `setBankName()` |
+  | Hardcoded card numbers (non-constant strings) | Brittle, fails on env rotation | Use `PaymentDTO.*` constants |
+
+  ---
+
+  ### Assertion checklist
+
+  - [ ] `ResponsePage.waitUntilLoads()` on a variable — never chained
+  - [ ] `txnStatus.executeUntilNotPending()` before any TxnStatus assertion
+  - [ ] CC TxnStatus: `validatePaymentMode("CC")`, `validateTxnType("SALE")`, `validateRefundAmnt("0.00")`
+  - [ ] DC TxnStatus: `validatePaymentMode("DC")`, same structure as CC
+  - [ ] EMI CC: `validatePaymentMode("EMI")`, `Gateway.HDFC`
+  - [ ] EMI DC: `validatePaymentMode("EMI_DC")`, `Gateway.ICIE`
+  - [ ] Saved card HDFC: `validateBankName(Bank.HDFCSC.toString())` — NOT `Bank.HDFC`
+  - [ ] Failure test: amount `"99.98"` → respCode `"227"`, status `"TXN_FAILURE"`
+  - [ ] `validateCheckSum(MerchantType.*.getKey())` — uses merchant KEY not ID
+  - [ ] `validateStatusAPIParameters()` for full TxnStatus parameter coverage
+  - [ ] `SavedCardHelpers.deleteSavedCard(user)` before adding a new card in saved-card tests
+  - [ ] CC Bill Payment: `PGPHelpers.getCCBillPaymentToken(...)` called before order creation
+  - [ ] EMI DC: `Label.EMIDC` user — not `Label.LOGIN` or `Label.BASIC`
+  - [ ] `softly.assertAll()` at end of every method using `softly`

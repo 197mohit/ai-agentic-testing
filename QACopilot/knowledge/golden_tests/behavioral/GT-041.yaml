@@ -1,0 +1,48 @@
+golden_id: GT-041
+rank: 41
+class: scripts.HDFCUPICollect
+method: verifyNormalUPINative
+domain: Smoke
+scenario_type: positive
+lifecycle_steps:
+- Initialize transaction via InitTxnDTO with HDFC UPI Collect config (hdfcUPICollect_PG2_RTDD)
+  and obtain txnToken
+- Fetch pay instrument for UPI and assert paymentFlow is NONE (confirming collect
+  flow, not intent)
+- Build a Native/Native+ order with payer VPA set to test@paytm and create the checkout
+  order
+- Wait for ResponsePage to load after payment completes
+- 'Assert all response fields: status TXN_SUCCESS, respCode 01, gateway HDFC, VPA
+  test@paytm, currency INR, MID, orderId, txnAmount, txnDate, bankTxnId, txnId, and
+  checksum'
+- Poll TxnStatus until transaction exits PENDING state
+mandatory_assertions:
+- bankTxnId is NON_EMPTY
+- currency equals INR
+- MID matches initTxnDTO MID
+- orderId matches initTxnDTO orderId
+- paymentMode equals UPI
+- respCode equals 01
+- respMsg equals Txn Success
+- status equals TXN_SUCCESS
+- txnAmount matches initTxnDTO txnAmount (two decimal precision)
+- txnDate matches current date
+- txnId is NON_EMPTY
+- gatewayName equals HDFC
+- VPA equals test@paytm
+- checksum validated against merchant key
+- paymentFlow equals NONE (from FetchPayInstrument response)
+api_classes_used:
+- InitTxnDTO
+- OrderDTO
+- OrderFactory.Native
+- TxnStatus
+- ResponsePage
+- NativeHelpers
+providers:
+- HDFC
+merchant_type: null
+key_insight: The test validates that RETURN_USER_VPA_IN_RESPONSE=Y on an ONUS merchant
+  causes the payer VPA to be echoed back in the response, while also confirming FetchPayInstrument
+  returns paymentFlow=NONE indicating a pure UPI Collect (not intent/autopay) flow.
+extracted_on: 2026-06-06

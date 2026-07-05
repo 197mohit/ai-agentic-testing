@@ -1,0 +1,63 @@
+_meta:
+  domain: net_banking
+  description: Net Banking payment invariants — mandatory assertion obligations
+  payment_modes: [NB]
+  match_keywords: [net banking, netbanking, " nb ", nb payment]
+  source: GT-036 + skills/providers/netbanking/icici_nb.yaml + knowledge/providers/icici.yaml + knowledge/framework/assertion_patterns.yaml
+  status: approved
+  written_by: Claude (derived from approved golden tests)
+  reviewed_by: ""
+
+invariants:
+  - id: NB-INV-001
+    rule: executeUntilNotPending() is mandatory — NB is an async flow, result is never immediate
+    assert_method: txnStatus.executeUntilNotPending()
+    priority: P0
+    source: knowledge/framework/assertion_patterns.yaml txn_status_poll_until_not_pending
+    note: Never assert on a single execute() call for NB — transaction may still be PENDING
+
+  - id: NB-INV-002
+    rule: STATUS must equal TXN_SUCCESS
+    assert_method: validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString())
+    priority: P0
+    source: GT-036
+
+  - id: NB-INV-003
+    rule: PAYMENTMODE must equal NB
+    assert_method: validatePaymentMode("NB")
+    priority: P0
+    source: GT-036, skills/providers/netbanking/icici_nb.yaml
+
+  - id: NB-INV-004
+    rule: validateGatewayName — provider-specific constant, different on ResponsePage vs TxnStatus
+    assert_method_txnstatus: validateGatewayName(Constants.Gateway.<PROVIDER>.toString())
+    assert_method_responsepage: validateGatewayName("<PROVIDER_STRING>")
+    priority: P0
+    source: knowledge/providers/icici.yaml ICICI-Q-003
+    note: For ICICI — ResponsePage uses string "ICICI", TxnStatus uses Gateway.ICICI.toString()
+
+  - id: NB-INV-005
+    rule: validateBankName — provider-specific constant required
+    assert_method: validateBankName(Bank.<PROVIDER>.toString())
+    priority: P0
+    source: knowledge/providers/icici.yaml
+    note: For ICICI NB — use Constants.Bank.ICICINB (not ICICI)
+
+  - id: NB-INV-006
+    rule: TXNID must be non-empty
+    assert_method: validateTxnId(ValidationType.NON_EMPTY)
+    priority: P0
+    source: GT-036
+
+test_obligations:
+  to_claim_full_coverage:
+    - "Call executeUntilNotPending() before any assertion"
+    - "Assert STATUS == TXN_SUCCESS"
+    - "Assert PAYMENTMODE == NB"
+    - "Assert GATEWAYNAME (correct constant per provider)"
+    - "Assert BANKNAME (correct constant per provider)"
+    - "Assert TXNID is NON_EMPTY"
+  common_missing_assertions:
+    - "Asserting on single execute() without executeUntilNotPending() — PENDING state missed"
+    - "Using wrong bank constant (e.g. ICICI instead of ICICINB for NB)"
+    - "Using Gateway.ICICI.toString() on ResponsePage instead of string literal 'ICICI'"

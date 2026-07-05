@@ -1,0 +1,55 @@
+_meta:
+  domain: refund
+  description: Refund flow invariants — both initiate and status validation are mandatory
+  match_keywords: [refund, reversal, syncrefund]
+  source: knowledge/framework/assertion_patterns.yaml refund_validation + GT-029
+  status: approved
+  written_by: Claude (derived from assertion_patterns.yaml + approved golden tests)
+  reviewed_by: ""
+
+invariants:
+  - id: REF-INV-001
+    rule: Both initiateRefundRequest AND getRefundStatus must be called — never just one
+    priority: P0
+    source: knowledge/framework/assertion_patterns.yaml refund_validation
+    note: >
+      Calling only initiateRefundRequest() does not verify the refund actually succeeded.
+      The refund may be queued but fail later. getRefundStatus() is the confirmation step.
+
+  - id: REF-INV-002
+    rule: Never assert refund success from initiateRefundRequest() response alone
+    priority: P0
+    source: knowledge/framework/assertion_patterns.yaml refund_validation note
+    wrong: >
+      PGPHelpers.initiateRefundRequest(...);
+      // asserting success here is wrong — refund is not confirmed yet
+    correct: >
+      PGPHelpers.initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, "");
+      PGPHelpers.getRefundStatus(mid, merchantKey, orderId, true)
+               .validateSuccessRefund()
+               .assertAll();
+
+  - id: REF-INV-003
+    rule: getRefundStatus().validateSuccessRefund().assertAll() is the mandatory confirmation pattern
+    assert_method: PGPHelpers.getRefundStatus(mid, merchantKey, orderId, true).validateSuccessRefund().assertAll()
+    priority: P0
+    source: knowledge/framework/assertion_patterns.yaml refund_validation
+
+  - id: REF-INV-004
+    rule: Async refund initial response state is PENDING (resultCode=601) — not success
+    assert_field: body.resultInfo.resultStatus == PENDING
+    assert_field_2: body.resultInfo.resultCode == 601
+    priority: P1
+    source: GT-029 mandatory_assertions
+    note: >
+      For async refund flows, the initiateRefundRequest response returns PENDING.
+      Do not mistake PENDING for failure — poll getRefundStatus() for final state.
+
+test_obligations:
+  to_claim_full_coverage:
+    - "Call initiateRefundRequest()"
+    - "Call getRefundStatus() after initiate"
+    - "Assert validateSuccessRefund().assertAll()"
+  common_missing_assertions:
+    - "Only initiateRefundRequest() called — no getRefundStatus() verification"
+    - "Treating PENDING (resultCode=601) as failure — it is the expected initial async state"

@@ -1,0 +1,55 @@
+generated_at: '2026-06-29'
+matrix:
+  card_acquiring:
+    AMEX:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+    BAJAJ_FINSERV:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+    HDFC:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+    ICICI:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+  net_banking:
+    HDFC:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+    ICICI:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+  upi:
+    AXIS:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+    HDFC:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+    PTYBLI:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown
+    Punjab National Bank:
+      success: unknown
+      failure: unknown
+      refund: unknown
+      callback: unknown

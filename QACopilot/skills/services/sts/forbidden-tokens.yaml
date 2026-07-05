@@ -1,0 +1,8 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: STS tests use pg2 automation framework.
+    message: Follow com.scripts.STSPG2 and com.paytm.pg2api.sts patterns.
+
+  - token: "CashierPage"
+    reason: No UI layer in STS API tests.
+    message: Use sts-biz API wrappers only.

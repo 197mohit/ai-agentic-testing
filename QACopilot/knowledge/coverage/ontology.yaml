@@ -1,0 +1,227 @@
+generated_at: '2026-06-29'
+total_scenarios: 32
+covered: 31
+partial: 1
+missing: 0
+scenarios:
+- id: CA-INV-001
+  domain: card_acquiring
+  rule: STATUS must equal TXN_SUCCESS on successful payment
+  priority: P0
+  coverage_status: covered
+  covered_by: &id001
+  - GT-005
+  - GT-006
+  - GT-008
+  - GT-009
+  - GT-031
+  - GT-036
+  - GT-038
+  - GT-039
+  - GT-041
+  - GT-046
+  - GT-048
+- id: CA-INV-002
+  domain: card_acquiring
+  rule: TXNID must be non-empty
+  priority: P0
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-003
+  domain: card_acquiring
+  rule: BANKTXNID must be non-empty
+  priority: P0
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-004
+  domain: card_acquiring
+  rule: CHECKSUM must be validated against merchant key — never skip
+  priority: P0
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-005
+  domain: card_acquiring
+  rule: validateGatewayName is mandatory — provider-specific constant required
+  priority: P0
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-006
+  domain: card_acquiring
+  rule: validateBankName is mandatory — must be asserted together with validateGatewayName
+  priority: P0
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-007
+  domain: card_acquiring
+  rule: validateResponsePageParameters — all standard params must be present
+  priority: P1
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-008
+  domain: card_acquiring
+  rule: CURRENCY must equal INR
+  priority: P1
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-009
+  domain: card_acquiring
+  rule: MID must match the MID used during order creation
+  priority: P1
+  coverage_status: covered
+  covered_by: *id001
+- id: CA-INV-010
+  domain: card_acquiring
+  rule: ORDERID must match the order ID used during order creation
+  priority: P1
+  coverage_status: covered
+  covered_by: *id001
+- id: NB-INV-001
+  domain: net_banking
+  rule: executeUntilNotPending() is mandatory — NB is an async flow, result is never
+    immediate
+  priority: P0
+  coverage_status: covered
+  covered_by: &id002
+  - GT-036
+- id: NB-INV-002
+  domain: net_banking
+  rule: STATUS must equal TXN_SUCCESS
+  priority: P0
+  coverage_status: covered
+  covered_by: *id002
+- id: NB-INV-003
+  domain: net_banking
+  rule: PAYMENTMODE must equal NB
+  priority: P0
+  coverage_status: covered
+  covered_by: *id002
+- id: NB-INV-004
+  domain: net_banking
+  rule: validateGatewayName — provider-specific constant, different on ResponsePage
+    vs TxnStatus
+  priority: P0
+  coverage_status: covered
+  covered_by: *id002
+- id: NB-INV-005
+  domain: net_banking
+  rule: validateBankName — provider-specific constant required
+  priority: P0
+  coverage_status: covered
+  covered_by: *id002
+- id: NB-INV-006
+  domain: net_banking
+  rule: TXNID must be non-empty
+  priority: P0
+  coverage_status: covered
+  covered_by: *id002
+- id: UPI-INV-001
+  domain: upi
+  rule: executeUntilNotPending() is mandatory — UPI is an async flow
+  priority: P0
+  coverage_status: covered
+  covered_by: &id003
+  - GT-016
+  - GT-017
+  - GT-020
+  - GT-032
+  - GT-033
+- id: UPI-INV-002
+  domain: upi
+  rule: STATUS must equal TXN_SUCCESS
+  priority: P0
+  coverage_status: covered
+  covered_by: *id003
+- id: UPI-INV-003
+  domain: upi
+  rule: TXNID must be non-empty
+  priority: P0
+  coverage_status: covered
+  covered_by: *id003
+- id: UPI-INV-004
+  domain: upi
+  rule: GATEWAYNAME must be asserted — provider-specific value
+  priority: P0
+  coverage_status: covered
+  covered_by: *id003
+- id: UPI-INV-005
+  domain: upi
+  rule: UPI collect flow — validate ProcessTxnV1 API response AND ResponsePage (dual-validation)
+  priority: P0
+  coverage_status: covered
+  covered_by: *id003
+- id: UPI-INV-006
+  domain: upi
+  rule: BANKTXNID must be non-empty
+  priority: P1
+  coverage_status: covered
+  covered_by: *id003
+- id: UPI-INV-007
+  domain: upi
+  rule: PAYMENTMODE must equal UPI
+  priority: P1
+  coverage_status: covered
+  covered_by: *id003
+- id: REF-INV-001
+  domain: refund
+  rule: Both initiateRefundRequest AND getRefundStatus must be called — never just
+    one
+  priority: P0
+  coverage_status: covered
+  covered_by: &id004
+  - GT-029
+- id: REF-INV-002
+  domain: refund
+  rule: Never assert refund success from initiateRefundRequest() response alone
+  priority: P0
+  coverage_status: covered
+  covered_by: *id004
+- id: REF-INV-003
+  domain: refund
+  rule: getRefundStatus().validateSuccessRefund().assertAll() is the mandatory confirmation
+    pattern
+  priority: P0
+  coverage_status: covered
+  covered_by: *id004
+- id: REF-INV-004
+  domain: refund
+  rule: Async refund initial response state is PENDING (resultCode=601) — not success
+  priority: P1
+  coverage_status: covered
+  covered_by: *id004
+- id: CB-INV-001
+  domain: callback_semantics
+  rule: S2S callback ORDERID param = externalSerialNo (ESN) — NOT orderId
+  priority: P0
+  coverage_status: covered
+  covered_by:
+  - GT-051
+- id: CB-INV-002
+  domain: callback_semantics
+  rule: orderId goes in UDF_1 — not in ORDERID
+  priority: P0
+  coverage_status: covered
+  covered_by:
+  - GT-051
+- id: CB-INV-003
+  domain: callback_semantics
+  rule: Callback HTTP response status assertion must use isIn(200, 302, 500) — not
+    isEqualTo(200)
+  priority: P0
+  coverage_status: covered
+  covered_by:
+  - GT-051
+- id: CB-INV-004
+  domain: callback_semantics
+  rule: Always verify TxnStatus after callback to confirm final transaction state
+  priority: P0
+  coverage_status: covered
+  covered_by:
+  - GT-020
+  - GT-028
+  - GT-029
+- id: CB-INV-005
+  domain: callback_semantics
+  rule: QC callback ORDERID = orderId (opposite of S2S — different flow)
+  priority: P0
+  coverage_status: partial
+  covered_by: []

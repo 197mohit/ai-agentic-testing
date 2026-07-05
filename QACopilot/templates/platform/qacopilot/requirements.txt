@@ -1,0 +1,6 @@
+# Do not install from this path for a full QACopilot environment.
+#
+# Canonical dependency lists (kept in sync):
+#   - QACopilot/requirements.txt          (install from repo root: pip install -r requirements.txt)
+#   - QACopilot/platform/requirements.txt (same pins; use if you only have platform/ on PYTHONPATH)
+# Gemini (`--llm gemini`): pip install "google-genai>=1.0.0"   (also in root requirements.txt)

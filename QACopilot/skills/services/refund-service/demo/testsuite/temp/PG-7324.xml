@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
+<suite name="PG-7324" verbose="1">
+
+    <test name="PG-7324-Tests">
+        <classes>
+            <class name="scripts.RefundTest.TxnInfraRoutingTests">
+                <methods>
+                    <include name="testSyncRefund_PAPPreference_RoutesPAPOnFirstInquireWithAcqId"/>
+                    <include name="testAsyncRefund_PAOPreference_RoutesPAOWhenPrefMissingOrPAO"/>
+                    <include name="testRefundStatus_PAPPreference_SingleDomainSwitchPerStatusQuery"/>
+                    <include name="testRefundStatusV1_PAPPreference_SuccessViaV1Endpoint"/>
+                    <include name="testSyncRefund_InvalidTxnInfraPref_DefaultsPAOAndIncrementsInvalidPreferenceMetric"/>
+                    <include name="testSyncRefund_FailedTxn_MappingErrorDefaultsPAO_RefundNotBlocked"/>
+                    <include name="testSyncRefund_RoutingOff_LegacyPAOFirstWithDarkReadMetric"/>
+                    <include name="testAsyncRefund_RoutingOn_NoReactiveCrossInfraFallbackOnTargetNotFound"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+
+</suite>

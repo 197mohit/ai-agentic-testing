@@ -1,0 +1,186 @@
+# Refund Invariants — Card Acquiring Domain
+#
+# Refund-specific business rules. Yeh sabse zyada miss hone wale validations hain.
+# Har refund scenario generate karne se pehle is file ko consult karo.
+#
+# Runtime usage:
+#   QAPlanAgent: refund scenario matrix derive karne ke liye
+#   TestImplAgent: exact assertion logic ground truth ke roop mein
+#
+# Retrieval keys: refund, partial refund, double refund, refund S2S, excess refund
+
+domain: card_acquiring
+artifact: refund_invariants
+version: "1.0"
+retrieval_keys:
+  - refund
+  - partial refund
+  - full refund
+  - double refund
+  - refund S2S
+  - excess refund
+  - over refund
+  - cumulative refund
+  - refund status
+  - refund timeout
+  - async refund
+  - sync refund
+
+invariants:
+
+  # ── S2S validation rules ─────────────────────────────────────────────────
+
+  - id: RI-01
+    name: s2s_validates_id_and_amount
+    severity: P0
+    rule: >
+      Refund S2S verification mein DONO validate karne zaroori hain:
+      1. Transaction ID
+      2. Amount
+      Sirf ek validate karna insufficient hai.
+    violation_action: park_refund_as_pending
+    test_assertion: >
+      S2S mein txn ID mismatch → refund state = PENDING.
+      S2S mein amount mismatch → refund state = PENDING.
+    common_mistake: "Forward txn ki tarah sirf ESN validate karna — amount bhi zaroori hai"
+
+  - id: RI-02
+    name: partial_refund_validates_partial_amount
+    severity: P0
+    rule: >
+      Partial refund ke liye S2S mein partial amount validate hona chahiye —
+      FULL order amount nahi.
+    example:
+      order_amount: "₹100"
+      partial_refund_amount: "₹50"
+      wrong_validation: "S2S mein ₹100 check karna"
+      correct_validation: "S2S mein ₹50 check karna"
+    violation_action: park_refund_as_pending
+    test_assertion: >
+      ₹50 partial refund pe S2S ₹50 return kare aur match kare.
+      Agar S2S ₹100 return kare → mismatch → PENDING.
+    common_mistake: "Partial refund ke liye order amount S2S se compare karna"
+
+  # ── State routing rules ──────────────────────────────────────────────────
+
+  - id: RI-03
+    name: non_success_parks_pending
+    severity: P0
+    rule: >
+      Refund response mein explicit SUCCESS ke alawa har cheez → PENDING.
+      FAILED nahi — PENDING.
+    includes:
+      - timeout (connect/read)
+      - uncaught exception
+      - known non-success response codes
+      - unknown/unmapped response codes
+      - ambiguous response codes
+    violation_consequence: >
+      FAILED mark karna dangerous hai — bank ne refund process kar liya hoga.
+      PENDING se recon/Status Query resolve karega.
+    test_assertion: >
+      Non-success response → refund.state == PENDING.
+      Timeout → refund.state == PENDING.
+      Exception → refund.state == PENDING.
+    common_mistake: "Non-success refund response ko FAILED treat karna"
+
+  # ── Amount boundary rules ────────────────────────────────────────────────
+
+  - id: RI-04
+    name: refund_exceeds_order_fails
+    severity: P0
+    rule: >
+      Refund amount > order value → FAIL at PG level.
+      Bank tak request pahunchni hi nahi chahiye.
+    test_data:
+      order_amount: "₹100"
+      refund_amount: "₹110"
+      expected: FAIL
+    test_assertion: "initiateRefund(₹110) on ₹100 order → HTTP error / refund.state = FAILED"
+    escalation: "Agar bank ye reject nahi karta → bank se escalate karo"
+
+  - id: RI-05
+    name: cumulative_refund_exceeds_order_fails
+    severity: P0
+    rule: >
+      Multiple partial refunds jo order value exceed karein: doosra refund FAIL hona chahiye.
+    test_data:
+      order_amount: "₹100"
+      first_refund: "₹50"  # succeed karna chahiye
+      second_refund: "₹60"  # FAIL hona chahiye (50+60=110 > 100)
+    test_assertion: >
+      initiateRefund(₹50) → SUCCESS.
+      initiateRefund(₹60) same order pe → FAIL.
+    escalation: "Agar doosra refund accept ho jaye → bank se escalate karo"
+
+  - id: RI-06
+    name: no_double_refund_on_status_check
+    severity: P0
+    rule: >
+      Refund status check karne se bank ko duplicate refund request nahi jaani chahiye.
+      Kuch gateways mein refund API hi status check bhi karti hai — is case mein
+      duplicate initiation guard hona zaroori hai.
+    test_env: lower_env_only
+    test_assertion: >
+      getRefundStatus() call karne se ek naya refund bank ke paas nahi jata.
+      Bank side pe sirf 1 refund record hona chahiye.
+    escalation: "Duplicate raise ho → bank se escalate karo"
+
+  # ── Refund types matrix ──────────────────────────────────────────────────
+
+  - id: RI-07
+    name: partial_refund_amount_in_request
+    severity: P0
+    rule: >
+      Partial refund request mein partial amount hi pass hona chahiye — order total nahi.
+    test_assertion: >
+      initiateRefund(amount=50, orderTotal=100) — request body mein amount=50 hona chahiye.
+    common_mistake: "orderTotal ko refund amount ki jagah pass karna"
+
+  - id: RI-08
+    name: refund_ref_id_unique
+    severity: P1
+    rule: >
+      Har refund attempt ke liye refId unique hona chahiye.
+      Convention: refId = orderId (for single refund).
+      Multiple partial refunds: har refund ka alag refId.
+    test_assertion: >
+      Same refId se dobara refund → idempotent ya reject hona chahiye.
+
+  - id: RI-09
+    name: refund_only_after_success
+    severity: P0
+    rule: >
+      Refund sirf confirmed SUCCESS transactions pe allowed hai.
+      PENDING ya FAILED txn pe refund attempt → reject hona chahiye.
+    test_assertion: >
+      initiateRefund on PENDING txn → reject.
+      initiateRefund on FAILED txn → reject.
+
+  # ── Test scenario matrix ─────────────────────────────────────────────────
+
+test_scenario_matrix:
+  full_refund:
+    - full_refund_success
+    - full_refund_s2s_esn_mismatch → PENDING
+    - full_refund_s2s_amount_mismatch → PENDING
+    - full_refund_timeout → PENDING
+    - full_refund_exception → PENDING
+
+  partial_refund:
+    - partial_refund_success (amount < order)
+    - partial_refund_s2s_validates_partial_not_full
+    - partial_refund_amount_in_request_is_partial
+    - partial_refund_timeout → PENDING
+
+  boundary:
+    - refund_equals_order → SUCCESS
+    - refund_exceeds_order_by_1_paisa → FAIL
+    - first_partial_ok_second_cumulative_exceeds → second FAIL
+
+  double_refund:
+    - status_check_does_not_trigger_duplicate_refund
+
+  state_routing:
+    - non_success_refund_response → PENDING (not FAILED)
+    - only_explicit_success → SUCCESS

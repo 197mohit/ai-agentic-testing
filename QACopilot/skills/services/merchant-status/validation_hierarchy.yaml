@@ -1,0 +1,116 @@
+# Validation Hierarchy — merchant-status (GetPaymentStatus)
+#
+# P0 = Mandatory in EVERY test
+# P1 = Required in happy-path tests
+# P2 = Required in specific scenario tests
+
+version: "1.0"
+service: merchant-status
+
+validation_layers:
+
+  P0_mandatory:
+    description: "Har merchant-status test mein ye assertions ZAROOR honi chahiye."
+    assertions:
+      - id: P0-A1
+        what: "HTTP 200 status"
+        how: "assertThat(response.getStatusCode()).isEqualTo(200)"
+        note: "GetPaymentStatus ALWAYS 200 deta hai — failure bhi 200 mein aata hai (resultStatus=F)"
+
+      - id: P0-A2
+        what: "resultStatus present aur non-null"
+        how: "assertThat(response.jsonPath().getString(\"body.resultInfo.resultStatus\")).isNotNull()"
+
+      - id: P0-A3
+        what: "Response body not null / malformed nahi"
+        how: |
+          JsonPath jp = response.jsonPath();
+          assertThat(jp.get("body")).isNotNull();
+          assertThat(jp.get("body.resultInfo")).isNotNull();
+
+      - id: P0-A4
+        what: "TxnStatus se pehle confirm karo (e2e flows)"
+        how: |
+          TxnStatus txnStatus = new TxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+          txnStatus.executeUntilNotPending();
+          txnStatus.validateStatus("TXN_SUCCESS").AssertAll();
+          // PHIR GetPaymentStatus call karo
+        applies_to: [e2e_flows, happy_path]
+        skip_if: "Pure API tests (pre-existing orderId use ho raha ho)"
+
+  P1_standard:
+    description: "Happy-path aur success scenario tests mein required."
+    assertions:
+      - id: P1-A1
+        what: "resultStatus = TXN_SUCCESS (success flow)"
+        how: |
+          assertThat(jp.getString("body.resultInfo.resultStatus")).isEqualTo("TXN_SUCCESS");
+
+      - id: P1-A2
+        what: "Core transaction fields non-null"
+        how: |
+          assertThat(jp.getString("body.orderId")).isNotNull();
+          assertThat(jp.getString("body.txnAmount")).isNotNull();
+          assertThat(jp.getString("body.txnId")).isNotNull();
+          assertThat(jp.getString("body.createTime")).isNotNull();  // PG-1485: mandatory
+        note: "createTime ko sirf isNotNull() check karo — format assert karna fragile hai"
+
+      - id: P1-A3
+        what: "MID match karo (optional but recommended)"
+        how: "assertThat(jp.getString(\"body.mid\")).isEqualTo(orderDTO.getMID())"
+
+      - id: P1-A4
+        what: "resultInfo.resultCode non-null"
+        how: "assertThat(jp.getString(\"body.resultInfo.resultCode\")).isNotNull()"
+        note: |
+          Exact code assert nahi karo unless QA environment mein verified:
+          "01" = success, "4004" = order not found, "1000" = invalid merchant
+
+  P2_deep:
+    description: "Specific scenarios mein required."
+    assertions:
+      - id: P2-A1
+        what: "Failure test — resultStatus = F"
+        how: |
+          // Non-existent orderId
+          assertThat(jp.getString("body.resultInfo.resultStatus")).isEqualTo("F");
+          assertThat(jp.getString("body.resultInfo.resultCode")).isNotNull();
+        applies_to: [negative_tests, non_existent_order]
+
+      - id: P2-A2
+        what: "custId match (V2 tests)"
+        how: |
+          assertThat(jp.getString("body.custId")).isEqualTo("cust123");
+        applies_to: [v2_cust_id_tests]
+        requires: "FF4J flag merchantStatus.addCustIdInV2OrderStatusResponse = 1"
+
+      - id: P2-A3
+        what: "Settlement fields (settled transaction)"
+        how: |
+          assertThat(jp.getString("body.settlementInfo")).isNotNull();
+          // ya settlement-specific fields jo ticket mein mention ho
+        applies_to: [settlement_tests]
+
+      - id: P2-A4
+        what: "Pending transaction response"
+        how: |
+          // PENDING order pe GetPaymentStatus
+          String status = jp.getString("body.resultInfo.resultStatus");
+          assertThat(status).isIn("PENDING", "TXN_SUCCESS", "TXN_FAILURE");
+          // PENDING pe strict assertion mat lagao — race condition ho sakti hai
+        applies_to: [pending_state_tests]
+
+      - id: P2-A5
+        what: "DB state assertion (advanced)"
+        how: |
+          // PGPDB.ORDERS table se verify karo
+          // Sirf jab ticket specifically DB validation mention kare
+        applies_to: [db_validation_tests]
+
+# Common mistakes to avoid
+anti_patterns:
+  - "TxnStatus fields GetPaymentStatus response pe use karna (STATUS, RESPMSG, RESPCODE)"
+  - "4xx status assert karna non-existent order ke liye"
+  - "getAggrMid() call karna PGOnly merchant ke liye (returns null)"
+  - "GetPaymentStatus call karna TxnStatus complete hone se pehle (race condition)"
+  - "resultCode exact value assert karna without QA verification"

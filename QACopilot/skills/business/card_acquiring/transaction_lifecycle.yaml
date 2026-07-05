@@ -1,0 +1,178 @@
+# Transaction Lifecycle — Card Acquiring Domain
+#
+# Card txn ki complete state machine. Har possible flow, terminal state, aur branch condition.
+# Agents is file ko load karte hain taaki test plan banane se pehle saare flow variants enumerate ho sakein.
+#
+# Runtime usage:
+#   ContextTestAgent: entity extraction ke baad applicable flows identify karta hai
+#   QAPlanAgent: har flow ke liye scenario matrix derive karta hai
+#
+# Retrieval keys: acquiring, card, forward, pre_auth, CVV_less, native_otp, EMI, TL
+
+domain: card_acquiring
+artifact: transaction_lifecycle
+version: "1.0"
+retrieval_keys:
+  - acquiring
+  - card payment
+  - forward transaction
+  - pre_auth
+  - PreAuth
+  - pre-auth
+  - CVV-less
+  - cvv_less
+  - saved card
+  - native_otp
+  - Native OTP
+  - EMI
+  - emi
+  - 3DS
+  - tokenization
+
+# ─────────────────────────────────────────────────────────────
+# Flow definitions
+# ─────────────────────────────────────────────────────────────
+
+flows:
+
+  - id: TL-01
+    name: standard_forward
+    description: "Standard one-time card transaction — redirect, auth, S2S verify, terminal state"
+    steps:
+      - bank_form_redirect        # User lands on bank's hosted page / 3DS redirect
+      - authorization_call        # PG calls bank API for auth
+      - s2s_verification          # PG independently verifies txn ID + amount server-to-server
+      - terminal_state_assignment # SUCCESS / FAILURE / PENDING assigned after S2S
+    terminal_states: [SUCCESS, FAILURE, PENDING]
+    s2s_mandatory: true
+    applicable_paymodes: [Credit_Card, Debit_Card, EMI]
+    test_scenarios_minimum:
+      - success path (S2S ESN match + amount match)
+      - S2S ESN mismatch → PENDING
+      - S2S amount mismatch → PENDING
+      - Bank Form timeout → FAILED
+      - Auth call timeout → PENDING
+      - Auth call exception → PENDING
+
+  - id: TL-02
+    name: pre_auth_flow
+    description: "Two-step: Auth (hold funds) → Capture (settle). Final amount known after customer interaction."
+    steps:
+      - auth_call                 # Holds funds on card
+      - s2s_verify_auth
+      - capture_call              # Settles the held amount (can be ≤ auth amount)
+      - s2s_verify_capture
+    supported_banks: [HDFC, AXIS, AMEX]
+    supported_gateways:
+      HDFC:   [HDFC, HDFCADV, HDFCPAY, HDFI]
+      AXIS:   [AXIA, AXIN, AXIS]
+      AMEX:   [AMEX, AMEXADV, IMEX]
+      ICICI:  [ICCY, ICIA]   # only these two — NOT ICICIDIRECT, ICICIPAY, IICT, IMSO, ISBI
+    unsupported_banks: [SBI, BOB, Kotak]
+    critical_constraint: "Routing Pre-Auth to unsupported bank is a defect — must FAIL or be blocked"
+    use_cases: [hotels, car_rentals, post_paid_services]
+    test_scenarios_minimum:
+      - successful auth + capture
+      - auth success + capture timeout → PENDING
+      - auth success + capture S2S mismatch → PENDING
+      - Pre-Auth routed to SBI/BOB/Kotak → must be rejected/blocked
+
+  - id: TL-03
+    name: cvv_less
+    description: "Saved/tokenized card — cardholder NOT prompted for CVV. Boosts SR ~2%."
+    applicable_per_rbi_rules: "Tokenized cards only (Visa token / MC MDES / RuPay token)"
+    supported_gateways:
+      HDFC:   [HDFC, HDFCPAY, HDFI]       # Visa, MC, RuPay, Diners
+      HDFCADV: [HDFCADV]                   # Visa, MC only (RuPay Not Live)
+      AXIS:   [AXWB]                       # Visa, MC only
+      BOB:    [BOBFSS, BOBNR]             # Visa, MC, RuPay (BOBNR: Visa+MC only)
+    unsupported_gateways_note: "International legs (IHDF, IAXI, etc.) — no CVV-less"
+    test_scenarios_minimum:
+      - CVV-less success on supported gateway
+      - CVV-less attempted on unsupported gateway → must prompt CVV or reject
+      - Scheme-specific: Visa token vs MC token vs RuPay token
+
+  - id: TL-04
+    name: native_otp
+    description: "Paytm-hosted OTP page replacing standard 3DS redirect — avoids domain hop, improves conversion"
+    special_routing:
+      AXWD:
+        note: "ONLY for AXIS Issuer / Guest Checkout / Issuer Token txns"
+        forbidden: "Regular credit card txns must NOT be routed to AXWD"
+        correct_use: "Direct Gateway for Native OTP flow and Guest Checkout only"
+    test_scenarios_minimum:
+      - AXIS Issuer card via Native OTP → AXWD → success
+      - Regular card txn must NOT reach AXWD
+      - Guest Checkout Native OTP flow end-to-end
+
+  - id: TL-05
+    name: emi_routing
+    description: "EMI transactions — some banks use special gateways for SBI card EMI"
+    special_gateways:
+      ISBI:
+        bank: ICICI
+        purpose: "SBI card EMI routed via ICICI Inhouse"
+        constraint: "EMI-only — non-EMI txns must never reach ISBI"
+        schemes: [Visa, MC]  # RuPay Not Live
+      KSBI:
+        bank: Kotak
+        purpose: "SBI card EMI routed via Kotak FSS"
+        constraint: "EMI-only — non-EMI txns must never reach KSBI"
+        schemes: [Visa, MC, RuPay]
+    test_scenarios_minimum:
+      - SBI card EMI via ISBI → success
+      - SBI card EMI via KSBI → success
+      - Non-EMI txn routed to ISBI → must not be allowed
+      - Non-EMI txn routed to KSBI → must not be allowed
+
+  - id: TL-06
+    name: status_query
+    description: "API called to ask bank for current txn state — used to resolve PENDING"
+    idempotent: true
+    safe_to_retry: true
+    triggers:
+      - original response was PENDING
+      - original response timed out
+      - original response was lost
+    timeout_handling: "Status Query timeout → remain PENDING (do not change state)"
+    test_scenarios_minimum:
+      - Pending txn → Status Query → resolved to SUCCESS
+      - Pending txn → Status Query → resolved to FAILURE
+      - Status Query timeout → txn remains PENDING
+      - Multiple Status Query calls → idempotent (state does not flip)
+
+  - id: TL-07
+    name: refund_flow
+    description: "Refund initiated after successful forward transaction"
+    sub_types:
+      - full_refund
+      - partial_refund
+      - async_refund
+      - sync_refund
+    s2s_required: true
+    s2s_validates: [transaction_id, amount]
+    see_also: refund_invariants.yaml
+
+  - id: TL-08
+    name: international_acquiring
+    description: "International acquiring legs — separate gateways with 'I' prefix"
+    gateways: [IAXI, IBOB, IHDF, ICIS, IICT, IMEX, IRBH]
+    constraints:
+      - No PreAuth support (most international legs)
+      - No CVV-less support
+      - ICIS: data incomplete — do not test until verified
+    test_note: "Always check bank_integration_risks.yaml before generating international tests"
+
+# ─────────────────────────────────────────────────────────────
+# State machine summary
+# ─────────────────────────────────────────────────────────────
+
+state_machine:
+  states: [INITIATED, PENDING, SUCCESS, FAILURE]
+  transitions:
+    INITIATED → SUCCESS:  "Auth OK + S2S ESN match + S2S amount match"
+    INITIATED → FAILURE:  "Auth FAILURE + confirmed via S2S OR Bank Form timeout"
+    INITIATED → PENDING:  "Any doubt — S2S mismatch, timeout on auth, timeout on status query"
+    PENDING → SUCCESS:    "Status Query confirms success OR Recon confirms settlement"
+    PENDING → FAILURE:    "Status Query confirms failure OR Recon confirms no settlement"
+  golden_rule: "When in doubt → PENDING. Never auto-resolve to SUCCESS without S2S."

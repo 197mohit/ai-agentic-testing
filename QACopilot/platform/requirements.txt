@@ -1,0 +1,38 @@
+# Platform Python dependencies — keep in sync with ../requirements.txt (QACopilot root).
+# From repo root:   pip install -r requirements.txt
+# From platform/:   pip install -r requirements.txt
+
+# ── Kafka workers ─────────────────────────────────────────────────────────────
+confluent-kafka>=2.4.0
+filelock>=3.13.0
+
+# ── Orchestrator ──────────────────────────────────────────────────────────────
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.0.0
+
+# ── Core CLI ──────────────────────────────────────────────────────────────────
+typer>=0.12.0
+pyyaml>=6.0.1
+requests>=2.32.0           # Jira, Bitbucket PR, config_repo_client PR creation
+
+# ── HTTP clients ──────────────────────────────────────────────────────────────
+httpx>=0.27.0
+
+# ── Environment / secrets ─────────────────────────────────────────────────────
+python-dotenv>=1.0.0
+
+# ── LLM providers ─────────────────────────────────────────────────────────────
+anthropic>=0.40.0
+openai>=2.0.0
+google-genai>=1.0.0
+
+# ── Retrieval layer ───────────────────────────────────────────────────────────
+elasticsearch>=8.0.0,<8.14.0  # cap at 8.14 (8.14+ sends compatible-with=9 header)
+sentence-transformers>=2.7.0  # optional; omit for TF-IDF sparse fallback
+tree-sitter>=0.22,<0.24       # Phase 2 — microservice Java AST chunking
+tree-sitter-java>=0.21        # Java grammar for tree-sitter
+
+# ── Standard library used (no install needed) ─────────────────────────────────
+# concurrent.futures, sqlite3, threading, threading.local, contextlib,
+# subprocess, pathlib, re, dataclasses, logging, json, signal

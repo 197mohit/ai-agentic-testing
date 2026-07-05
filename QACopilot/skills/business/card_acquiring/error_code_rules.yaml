@@ -1,0 +1,139 @@
+# Error Code Rules — Card Acquiring Domain
+#
+# FGW (Forward Gateway) error code mapping requirements.
+# Har bank code → FGW code map hona chahiye taaki downstream systems
+# consistent vocabulary dekhein.
+#
+# Runtime usage:
+#   QAPlanAgent: error code test matrix derive karne ke liye
+#   ContextTestAgent: new integration ya error code change detect karne par yeh load kare
+#
+# Retrieval keys: error code, FGW code, bank error, response code, error mapping
+
+domain: card_acquiring
+artifact: error_code_rules
+version: "1.0"
+retrieval_keys:
+  - error code
+  - FGW code
+  - bank error
+  - response code
+  - error mapping
+  - bank response
+  - response code mapping
+  - decline code
+
+# ─────────────────────────────────────────────────────────────
+# Framework
+# ─────────────────────────────────────────────────────────────
+
+framework:
+  fgw_code:
+    full_name: "Forward Gateway error code"
+    purpose: "Paytm ka normalized error taxonomy — bank-specific codes ko standardize karta hai"
+    consumers: [analytics, risk_engine, customer_support, reporting]
+  mapping_requirement: >
+    Har bank-specific error code ko FGW code pe map karna zaroori hai.
+    Unmapped code → PENDING state (kabhi SUCCESS nahi).
+
+# ─────────────────────────────────────────────────────────────
+# Mapping rules
+# ─────────────────────────────────────────────────────────────
+
+rules:
+
+  - id: EC-01
+    name: all_codes_must_be_mapped
+    severity: P0
+    rule: >
+      Go-live se pehle bank ke saare documented error codes FGW codes mein map hone chahiye.
+    owner: [Product_Manager, Developer]
+    test_assertion: "Koi bhi bank response code unmapped nahi hona chahiye"
+
+  - id: EC-02
+    name: success_code_maps_to_success
+    severity: P0
+    rule: >
+      Bank ke success response codes → PG SUCCESS state.
+      SUCCESS state sirf explicit success code pe — never on ambiguous codes.
+    test_assertion: >
+      Bank returns success code → txn.state == SUCCESS (after S2S verification).
+
+  - id: EC-03
+    name: failure_code_maps_to_failure
+    severity: P0
+    rule: >
+      Bank ke explicit failure/decline codes → PG FAILURE state.
+      PENDING ya SUCCESS karna wrong hai.
+    test_assertion: >
+      Bank returns decline code (insufficient funds, invalid CVV, expired card) →
+      txn.state == FAILURE.
+
+  - id: EC-04
+    name: unknown_code_parks_pending
+    severity: P0
+    rule: >
+      Unknown ya unmapped bank response code → PENDING (never SUCCESS, never FAILURE).
+    rationale: >
+      Unknown code ka matlab hum sure nahi hain — safe default hai PENDING.
+      Recon ya Status Query resolve karega.
+    test_assertion: >
+      Bank returns unknown/unmapped code → txn.state == PENDING.
+
+  - id: EC-05
+    name: ambiguous_codes_park_pending
+    severity: P0
+    rule: >
+      Bank-defined "retry-eligible" ya "processing" codes → PENDING.
+      In codes pe final state decide nahi ho sakta.
+    examples: [processing, in_progress, bank_timeout_internal, retry]
+    test_assertion: "Ambiguous code → txn.state == PENDING"
+
+  - id: EC-06
+    name: timeout_routes_per_call_type
+    severity: P0
+    rule: >
+      Network timeout alag hai bank error code se — timeout routing
+      per-call-type rules follow karta hai.
+    see_also: timeout_behavior.yaml
+    note: "Timeout ≠ bank decline — different handling zaroori hai"
+
+  - id: EC-07
+    name: verify_mapping_correctness
+    severity: P0
+    rule: >
+      Sirf mapping exist karna enough nahi — correct mapping verify karna zaroori hai.
+      Bank decline code SUCCESS pe map ho gaya → fraud risk.
+    owner: [Developer, Code_Reviewer, QA]
+    test_approach: "Har error code individually test karo — batch negative case insufficient hai"
+
+# ─────────────────────────────────────────────────────────────
+# Documentation requirement
+# ─────────────────────────────────────────────────────────────
+
+documentation:
+  required_before_golive:
+    - Bank response codes clearly demarcated: SUCCESS / FAILURE / PENDING
+    - FGW mapping table created and reviewed
+    - Sample Bank MIS reviewed for recon code mapping
+  jira_documentation: "All mappings Jira mein document karo"
+
+# ─────────────────────────────────────────────────────────────
+# Test strategy
+# ─────────────────────────────────────────────────────────────
+
+test_strategy:
+  principle: >
+    Har error code ke liye individual test scenario hona chahiye.
+    "One generic failure test" insufficient hai — har code ka behavior alag ho sakta hai.
+  test_matrix_template:
+    - bank_code: INSUFFICIENT_FUNDS  → expected_fgw: CARD_DECLINED  → expected_state: FAILURE
+    - bank_code: INVALID_CVV         → expected_fgw: CVV_FAILURE     → expected_state: FAILURE
+    - bank_code: EXPIRED_CARD        → expected_fgw: CARD_EXPIRED    → expected_state: FAILURE
+    - bank_code: SUCCESS             → expected_fgw: TXN_SUCCESS     → expected_state: SUCCESS
+    - bank_code: UNKNOWN_XYZ         → expected_fgw: UNKNOWN         → expected_state: PENDING
+    - bank_code: PROCESSING          → expected_fgw: PENDING         → expected_state: PENDING
+  additional_scenarios:
+    - "What if bank returns empty response code? → PENDING"
+    - "What if bank returns HTTP 500? → PENDING (not FAILED)"
+    - "What if FGW mapping DB is unavailable? → PENDING (fail-safe)"

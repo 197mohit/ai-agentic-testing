@@ -1,0 +1,44 @@
+_meta:
+  provider: Punjab National Bank
+  description: PNB as UPI remitter bank — REMITTER_BANK_NAME assertion and gateway distinction
+  payment_modes: [UPI]
+  match_keywords: [pnb, punjab national]
+  source: knowledge/golden_tests/behavioral/GT-028.yaml
+  note: PNB is the remitter bank. PTYBLI is the UPI PSP/gateway. These are different.
+
+quirks:
+  - id: PNB-Q-001
+    title: REMITTER_BANK_NAME must be explicitly asserted in getTxnStatus
+    rule: >
+      When PNB is the remitter bank in a UPI callback, getTxnStatus response must
+      contain the REMITTER_BANK_NAME field with exact value "Punjab National Bank".
+      Asserting only STATUS is insufficient — the remitter bank propagation
+      from UPI callback to TxnStatus is the specific behavior being validated.
+    assert_method: getTxnStatus response body contains "Punjab National Bank"
+    flows: [UPI with PNB remitter]
+    priority: P0
+    source: GT-028 key_insight + mandatory_assertions
+
+  - id: PNB-Q-002
+    title: GATEWAYNAME = PTYBLI, not PNB — PNB is remitter, PTYBLI is gateway
+    rule: >
+      Even when PNB is the remitter bank, GATEWAYNAME in getTxnStatus is PTYBLI
+      (the UPI PSP that routes the transaction). Never assert GATEWAYNAME = "Punjab National Bank"
+      or any PNB variant — this will always fail.
+    wrong: getTxnStatus.validateGatewayName("Punjab National Bank")
+    correct: getTxnStatus.validateGatewayName("PTYBLI")
+    flows: [UPI with PNB remitter]
+    priority: P0
+    source: GT-028 assertion — getTxnStatus GATEWAYNAME equals PTYBLI
+
+mandatory_assertions:
+  - flow: UPI payment with PNB as remitter
+    on: TxnStatus
+    assertions:
+      - GATEWAYNAME = PTYBLI (not PNB)
+      - STATUS = TXN_SUCCESS
+      - PAYMENTMODE = UPI
+      - TXNID is non-empty
+      - BANKTXNID is non-empty
+      - response body contains REMITTER_BANK_NAME
+      - response body contains "Punjab National Bank"

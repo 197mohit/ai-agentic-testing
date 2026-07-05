@@ -1,0 +1,19 @@
+# java-api-index.yaml — avs (aoa-automation-qa)
+
+helper_classes:
+  - com/paytm/apirequestbuilders/emi/ValidationServiceCommonHelper.java
+  - com/paytm/apirequestbuilders/emi/OfferSearchHelper.java
+  - com/paytm/apirequestbuilders/emi/OfferApplyHelper.java
+  - com/paytm/apirequestbuilders/emi/OfferCheckoutHelper.java
+  - com/paytm/apirequestbuilders/emi/UnlockOfferHelper.java
+  - com/paytm/constants/emi/Constants.java
+
+api_classes: []
+dto_classes: []
+shared_classes: []
+autumn_classes: []
+
+minimal:
+  helper_classes:
+    - com/paytm/apirequestbuilders/emi/ValidationServiceCommonHelper.java
+    - com/paytm/apirequestbuilders/emi/OfferSearchHelper.java

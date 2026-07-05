@@ -1,0 +1,172 @@
+# Rollout Rules — Card Acquiring Domain
+#
+# Phased rollout gates. Phases skip karna ek defined risk hai.
+# Har integration change — URL update bhi — is SOP ko trigger karta hai.
+#
+# Runtime usage:
+#   QAPlanAgent: rollout regression scenarios derive karne ke liye
+#   ContextTestAgent: integration type (new/modification) identify karke applicable gates load karne ke liye
+#
+# Retrieval keys: rollout, go-live, phase, integration, SOP, controlled rollout, 10%, Finance sign-off
+
+domain: card_acquiring
+artifact: rollout_rules
+version: "1.0"
+retrieval_keys:
+  - rollout
+  - go-live
+  - golive
+  - phase
+  - integration
+  - SOP
+  - controlled rollout
+  - 10 percent
+  - Finance sign-off
+  - new integration
+  - URL change
+  - endpoint migration
+  - 3DS migration
+  - subscription
+
+# ─────────────────────────────────────────────────────────────
+# When SOP applies
+# ─────────────────────────────────────────────────────────────
+
+sop_applies_when:
+  full_sop:
+    - New bank/acquirer integration
+    - URL change (endpoint migration)
+    - One-time → subscription/Pre-Auth extension
+    - 3DS 1.0 → 3DS 2.0 migration
+    - Status Query API change
+    - Refund API change
+    - Any change touching request/response contracts
+    - Any change touching response-code mapping
+    - Any change touching settlement files or recon
+  lighter_review:
+    - Config-only changes (limits, BIN ranges, no API contract change)
+    - Still requires: Product + Dev + QA sign-off
+
+# ─────────────────────────────────────────────────────────────
+# Phases
+# ─────────────────────────────────────────────────────────────
+
+phases:
+
+  - id: 0
+    name: pre_flight
+    description: "Go-live se pehle — setup aur communication"
+    gates:
+      recon_setup:
+        rule: "Forward + refund reconciliation setup complete hona chahiye"
+        automated: preferred
+      rapid_recon:
+        rule: "Rapid recon live hona chahiye ya traffic <10 txns/day with Finance callout"
+      bank_communication:
+        rule: "Bank ko production go-live date + time communicate karo"
+        include: "Integration document ka link same email mein"
+      wiki_update:
+        rule: "Master integration wiki update honi chahiye"
+        fields: [integration_document, gateway_name, change_description, email_thread_with_bank]
+    blocker: "Phase 0 incomplete hone par Phase 1 start nahi karna"
+
+  - id: 1
+    name: controlled_rollout
+    description: "Production par limited traffic — saare dev/test checks repeat karo"
+    max_transactions: 10
+    max_refunds: 10
+    checks:
+      repeat_all_dev_test: true
+      recon_for_success_txn:
+        rule: "Successful txn ke baad recon row hona chahiye"
+        count: exactly_1
+      recon_for_success_refund:
+        rule: "Successful refund ke baad recon row hona chahiye"
+        count: exactly_1
+      verify_row_count_with_bo: "Business Owner se confirm karo 1 row per txn/refund"
+    sign_off: [Product, Dev_POC, Finance]
+    blocker: "Finance confirmation ke bina Phase 2 start nahi karna"
+
+  - id: 2
+    name: ten_percent_one_week
+    description: "10% traffic for 1 week — recon validation"
+    traffic_percentage: 10
+    duration: 7_days
+    gates_before_scaling_to_100:
+      recon_run_days: "≥5 of the 7 days"
+      all_txns_reconciled: true
+      all_refunds_reconciled: true
+      bank_mis_no_orphan_txns: true
+      finance_reconfirmation: required
+    blocker: "Finance explicit sign-off ke bina Phase 3 start nahi karna"
+
+  - id: 3
+    name: full_rollout
+    description: "100% traffic"
+    prerequisite: finance_explicit_sign_off_on_phase_2_recon
+    note: "Sirf ek gate hai — Finance ka sign-off"
+
+# ─────────────────────────────────────────────────────────────
+# Invariants
+# ─────────────────────────────────────────────────────────────
+
+invariants:
+
+  - id: RO-01
+    rule: "Phases skip ya overlap nahi karne — sequential hai"
+    severity: P0
+
+  - id: RO-02
+    rule: "Recon gate hai rollout scaling ke liye — payment success rate nahi"
+    severity: P0
+    see_also: reconciliation_rules.yaml
+
+  - id: RO-03
+    rule: "URL-only change bhi full SOP trigger karta hai"
+    common_mistake: "URL change ko config change samajhna aur SOP skip karna"
+    severity: P0
+
+  - id: RO-04
+    rule: "Config-only change bhi Product+Dev+QA sign-off require karta hai"
+    severity: P1
+
+  - id: RO-05
+    rule: "Bank ko production go-live date + integration doc communicate karna mandatory hai"
+    severity: P1
+
+# ─────────────────────────────────────────────────────────────
+# Dev & Testing stage checks (pre-rollout)
+# ─────────────────────────────────────────────────────────────
+
+dev_testing_checklist:
+  documentation:
+    - Transaction APIs documented
+    - Status Query APIs documented
+    - Refund APIs documented
+    - Refund Status Query APIs documented
+    - Sample Bank MIS for recon setup
+    - Error codes → SUCCESS/FAILURE/PENDING clearly mapped
+  error_mapping:
+    - Bank error codes → FGW codes mapping created
+  s2s:
+    - ESN match validated in S2S
+    - Amount match validated in S2S (forward)
+    - S2S failure → PENDING
+  timeout:
+    - Bank Form timeout → FAILED
+    - Auth timeout → PENDING
+    - Status Query timeout → PENDING
+  refund:
+    - S2S validates ID + amount
+    - Non-success → PENDING
+    - Partial refund amount correct
+    - Double refund check
+    - Refund > order fails
+    - Cumulative refund > order fails
+  bank_verification:
+    - 1 successful txn sent to bank for confirmation
+    - 1 successful refund sent to bank
+    - 1 failed txn sent to bank
+    - 1 failed refund sent to bank
+  documentation_jira:
+    - All test cases + bank integration docs in Jira

@@ -1,0 +1,163 @@
+# Anti-Patterns — ICICI Quick Checkout NB
+#
+# QC NB mein common mistakes jo test cases mein aur production code mein appear nahi hone chahiye.
+# Har anti-pattern ek derived test scenario bhi hai.
+#
+# Runtime usage:
+#   TestImplAgent: generated code validate karne ke liye — ye pattern detect karo to reject karo
+#   QAPlanAgent: har anti-pattern se ek negative test scenario derive karo
+
+domain: netbanking
+subdomain: icici_qc
+artifact: anti_patterns
+version: "1.0"
+retrieval_keys:
+  - anti-pattern QC
+  - wrong implementation
+  - common mistake NB
+  - QC defect pattern
+  - forbidden pattern QC
+
+anti_patterns:
+
+  # ── Fallback asymmetry anti-patterns ─────────────────────────────────────
+
+  - id: QAP-01
+    name: same_fallback_for_both_otp_modes
+    severity: CRITICAL
+    pattern: >
+      OTP-on-Bank-Page aur OTP-on-Merchant-Page ke liye same fallback behavior assume karna.
+      "QC disabled = error" ya "QC disabled = silent fallback" dono modes ke liye laga dena.
+    why_wrong: >
+      Bank page: silent fallback (normal NB chalta hai).
+      Merchant page: explicit error (payment blocked).
+      Dono alag hain — ek side ka test dusre ko cover nahi karta.
+    correct: "Har condition ke liye dono modes test karo — test pairs mein"
+    test_derived: "For each disable trigger: test bank-page behavior AND merchant-page behavior separately"
+    see: fallback_rules.yaml
+
+  - id: QAP-02
+    name: testing_only_bank_page_fallback
+    severity: HIGH
+    pattern: "Sirf OTP-on-Bank-Page ke fallback scenarios test karna, merchant page skip karna"
+    why_wrong: "Merchant page mein explicit error aata hai — different logic hai"
+    correct: "QCO aur QCP dono ke disable conditions explicitly test karo"
+
+  - id: QAP-03
+    name: expecting_error_on_bank_page_fallback
+    severity: HIGH
+    pattern: "OTP-bank-page pe QC invalid condition pe error response expect karna"
+    why_wrong: "Bank page SILENTLY fallback karta hai — error nahi deta"
+    correct: "Normal NB auth screen expect karo — koi error code nahi"
+    test_derived: "Assert: no QCSTATUS error, no error message → normal NB flow"
+
+  # ── Security anti-patterns ────────────────────────────────────────────────
+
+  - id: QAP-04
+    name: fedid_in_logs
+    severity: CRITICAL
+    pattern: "FEDID ko log statements mein print karna — debug ke liye bhi nahi"
+    why_wrong: "FEDID sensitive identifier hai — log mein aana = security vulnerability"
+    correct: "FEDID kabhi log mein nahi — mask karo ya completely exclude karo"
+    test_derived: "After QC flow, FEDID value grep in logs → assert NOT found"
+    see: payment_invariants.yaml#QCI-03
+
+  - id: QAP-05
+    name: fedid_token_from_callback
+    severity: CRITICAL
+    pattern: "FEDID aur TOKEN callback/redirect se lena — Verify URL se nahi"
+    why_wrong: "Callback tamper ho sakta hai — attacker fake FEDID inject kar sakta hai"
+    correct: "FEDID/TOKEN sirf Verify URL (MD=V) response se lena"
+    test_derived: "Verify URL call kiya gaya → FEDID from verify response used in subsequent"
+    see: callback_validation.yaml
+
+  - id: QAP-06
+    name: service_before_verify
+    severity: CRITICAL
+    pattern: "Callback SUCCESS aate hi service provide karna — Verify URL call kiye bina"
+    why_wrong: "Man-in-middle attack possible — document explicitly keh ta hai verify mandatory"
+    correct: "Verify URL call karo pehle, tab hi service provide karo"
+    test_derived: "Success callback → Verify URL called before service provision"
+
+  # ── Registration response anti-patterns ──────────────────────────────────
+
+  - id: QAP-07
+    name: fedid_present_on_failed_registration
+    severity: CRITICAL
+    pattern: "QCSTATUS=N response mein FEDID ya TOKEN present hona"
+    why_wrong: "Security bug — partial credentials expose ho rahe hain"
+    correct: "QCSTATUS=N → FEDID absent AND TOKEN absent"
+    test_derived: "Assert FEDID absent when QCSTATUS=N in registration response"
+    see: payment_invariants.yaml#QCI-01
+
+  - id: QAP-08
+    name: not_checking_qcstatus_value
+    severity: HIGH
+    pattern: "Sirf payment SUCCESS check karna — QCSTATUS=Y verify nahi karna"
+    why_wrong: "Payment successful ho sakti hai lekin QC registration fail ho sakta hai (QCSTATUS=N)"
+    correct: "QCSTATUS aur payment status dono independently verify karo"
+    test_derived: "Registration response: assert QCSTATUS=Y separately from payment status"
+
+  # ── Two-step flow anti-patterns ──────────────────────────────────────────
+
+  - id: QAP-09
+    name: hardcoded_or_generated_tranid
+    severity: HIGH
+    pattern: "QCP request mein TRANID hardcode karna ya generate karna — QCO response se nahi lena"
+    why_wrong: "TRANID unique hai per API request — wrong TRANID = payment failure"
+    correct: "QCO response se TRANID capture karo, QCP mein wahi pass karo"
+    test_derived: "QCP with random TRANID → STATUS=FAILED"
+    see: payment_invariants.yaml#QCI-11
+
+  - id: QAP-10
+    name: skipping_qco_step
+    severity: HIGH
+    pattern: "QCP (payment) direct call karna — QCO (OTP generation) skip karke"
+    why_wrong: "QCP ko TRANID chahiye jo sirf QCO generate karta hai — without it, payment fails"
+    correct: "QCO → capture TRANID → QCP sequence mandatory"
+    test_derived: "QCP without prior QCO → STATUS=FAILED (no valid TRANID)"
+
+  # ── Parameter anti-patterns ──────────────────────────────────────────────
+
+  - id: QAP-11
+    name: spid_missing_in_subsequent
+    severity: HIGH
+    pattern: "SPID sirf registration mein pass karna, subsequent QCO/QCP mein skip karna"
+    why_wrong: "SPID har QC operation mein mandatory hai"
+    correct: "Registration, Bank-OTP, QCO, QCP — sab mein SPID mandatory"
+    test_derived: "QCO without SPID → explicit error (not silent fallback)"
+    see: payment_invariants.yaml#QCI-05
+
+  - id: QAP-12
+    name: reg_flag_Y_for_new_customer
+    severity: MEDIUM
+    pattern: "Pehli baar register karte waqt REG=Y pass karna"
+    why_wrong: "REG=Y = registered user. Pehli baar ke liye REG=N hona chahiye"
+    correct: "First time: REG=N. Subsequent: REG=Y with FEDID + TOKEN"
+    test_derived: "REG=Y without prior FEDID/TOKEN → validation failure"
+
+  - id: QAP-13
+    name: no_verify_for_registration
+    severity: HIGH
+    pattern: "Registration ke baad Verify URL (MD=V + QC=Y) call nahi karna"
+    why_wrong: "Document explicitly keh ta hai verify mandatory hai har transaction ke liye"
+    correct: "Registration ke baad MD=V call mandatory"
+    test_derived: "Assert Verify URL called after registration txn"
+
+  # ── Test generation anti-patterns ────────────────────────────────────────
+
+  - id: QAP-14
+    name: only_happy_path_qc
+    severity: HIGH
+    pattern: "Sirf QC success scenarios test karna — disable conditions test nahi karna"
+    why_wrong: "QC disable conditions production mein common hain — untested = production incident"
+    correct: "Har disable condition (bank/customer/merchant) ke liye per-mode test pair"
+    test_derived: "3 disable conditions × 2 modes = minimum 6 disable scenarios"
+
+  - id: QAP-15
+    name: generic_qcstatus_check
+    severity: MEDIUM
+    pattern: "QCSTATUS=Y ya N sirf ek value ke liye check karna — dono cases verify nahi karna"
+    why_wrong: "Both Y and N have different response param implications"
+    correct: "QCSTATUS=Y: FEDID+TOKEN present. QCSTATUS=N: FEDID+TOKEN absent."
+    test_derived: "Registration success test + registration failure test — both mandatory"

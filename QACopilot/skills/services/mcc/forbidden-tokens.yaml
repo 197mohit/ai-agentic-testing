@@ -1,0 +1,108 @@
+# forbidden-tokens.yaml — mcc
+#
+# Scanner reads: token (required), apply_if_also_present, except_if_also_present,
+#                except_if_also_present_any.
+# Fields message/fix are documentation only.
+
+forbidden:
+
+  - id: MCC_MISSING_SET_CURRENCY
+    token: "Constants.MerchantType.MCC_MID"
+    except_if_also_present: "setCurrency("
+    reason: >
+      MCC flow requires setCurrency("USD") in InitTxnDTO.Builder.
+      Without it, FxEngine not called, mccPaymentInfo absent, mccSupported=false.
+      Test passes but MCC is never exercised.
+    message: >
+      MCC_MID merchant ke saath setCurrency("USD") mandatory hai InitTxnDTO.Builder mein.
+    fix: |
+      // WRONG:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.MCC_MID).setTxnValue("100").build();
+
+      // CORRECT:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.MCC_MID)
+              .setCurrency("USD").setTxnValue("100").build();
+
+  - id: MCC_DOMESTIC_CARD
+    token: "PaymentDTO.HDFC_CREDIT_CARD"
+    apply_if_also_present: "MCC_MID"
+    reason: >
+      MCC requires international card. Domestic card → internationalCardPayment=FALSE →
+      mcc=FALSE in ACQUIRING_PAY_ORDER log. MCC not applied.
+    message: >
+      MCC test mein INTERNATIONAL_ICMC_CREDIT_CARD use karo, domestic card nahi.
+    fix: |
+      // WRONG:
+      .setCardNum(PaymentDTO.HDFC_CREDIT_CARD)
+
+      // CORRECT:
+      .setCardNum(PaymentDTO.INTERNATIONAL_ICMC_CREDIT_CARD)
+
+  - id: MCC_ADD_COLLECT_WRONG_WALLET_ORDER
+    token: "WalletHelpers.modifyBalance"
+    apply_if_also_present: "ADDNPAY_MCC_ADDMONEY"
+    except_if_also_present: "setWalletType"
+    reason: >
+      For MCC_ADD_COLLECT, setWalletType() must be called before modifyBalance().
+      Wrong order → walletRbiType incorrect → payee-code wrong (4814/7013 mismatch).
+    message: >
+      ADDNPAY_MCC_ADDMONEY test mein setWalletType() pehle, modifyBalance() baad mein.
+    fix: |
+      // WRONG:
+      WalletHelpers.modifyBalance(user, amount);
+      WalletHelpers.setWalletType(CustId, "PAYTM_PRIME_WALLET");
+
+      // CORRECT:
+      WalletHelpers.setWalletType(CustId, "PAYTM_PRIME_WALLET");
+      WalletHelpers.modifyBalance(user, amount);
+
+  - id: MCC_ADD_COLLECT_WRONG_GATEWAY
+    token: 'validateGatewayName("IICP")'
+    apply_if_also_present: "ADDNPAY_MCC_ADDMONEY"
+    reason: >
+      MCC_ADD_COLLECT is a wallet payment — gateway is "WALLET", not "IICP".
+      IICP is for DCC (Dynamic Currency Conversion), a different feature.
+    message: >
+      ADDNPAY_MCC_ADDMONEY: gateway="WALLET", "IICP" nahi.
+    fix: |
+      // WRONG:
+      responsePage.validateGatewayName("IICP");
+
+      // CORRECT:
+      responsePage.validateGatewayName("WALLET");
+
+  - id: MCC_MISSING_FPO_VALIDATION
+    token: "NativeHelpers.Validate_InitTxn"
+    apply_if_also_present: "MCC_MID"
+    except_if_also_present: "mccPaymentInfo"
+    reason: >
+      MCC tests must validate FPO body.mccPaymentInfo after InitTxn.
+      Skipping FPO check means FxEngine failure goes undetected until ProcessTxnV1 fails.
+    message: >
+      MCC InitTxn ke baad FPO mccPaymentInfo validate karo: isCheckoutJsV5FPOCalled().
+    fix: |
+      // WRONG: skip FPO validation
+      String txnToken = NativeHelpers.Validate_InitTxn(initTxnDTO);
+      // directly go to ProcessTxnV1
+
+      // CORRECT:
+      String txnToken = NativeHelpers.Validate_InitTxn(initTxnDTO);
+      JsonPath fpoJson = PGPHelpers.isCheckoutJsV5FPOCalled(initTxnDTO.orderFromBody());
+      Assertions.assertThat(fpoJson.getString("body.mccPaymentInfo.foreignCurrencyCode"))
+              .isEqualTo("USD");
+
+  - id: MCC_MISSING_EXECUTE_UNTIL_NOT_PENDING
+    token: "txnStatus.validateStatus"
+    apply_if_also_present: "MCC_MID"
+    except_if_also_present: "executeUntilNotPending"
+    reason: >
+      MCC transactions are async — immediate TxnStatus check sees PENDING → flaky test.
+    message: >
+      MCC TxnStatus mein executeUntilNotPending() call karo validate se pehle.
+    fix: |
+      // WRONG:
+      txnStatus.validateStatus("TXN_SUCCESS");
+
+      // CORRECT:
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();

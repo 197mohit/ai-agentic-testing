@@ -1,0 +1,183 @@
+# Payment Invariants — ICICI Quick Checkout NB
+#
+# QC NB ke universal axioms. Har QC-related test mein yeh rules hold karni chahiye.
+# Card_acquiring ke payment_invariants se alag — yeh NB-specific hain.
+#
+# Runtime usage:
+#   QAPlanAgent: mandatory assertions derive karne ke liye
+#   TestImplAgent: "what must be asserted" ground truth
+#
+# Retrieval keys: QC invariant, FEDID, TOKEN, SPID, QCSTATUS, registration, NB
+
+domain: netbanking
+subdomain: icici_qc
+artifact: payment_invariants
+version: "1.0"
+retrieval_keys:
+  - QC invariant
+  - FEDID not leaked
+  - FEDID absent
+  - TOKEN absent
+  - SPID mandatory
+  - QCSTATUS validation
+  - registration response
+  - Quick Checkout invariant
+
+invariants:
+
+  # ── Registration response rules ──────────────────────────────────────────
+
+  - id: QCI-01
+    name: fedid_token_absent_on_failed_registration
+    severity: P0
+    rule: >
+      QC Registration failure pe FEDID aur TOKEN response mein NAHI hone chahiye.
+      Sirf QCSTATUS=N aur QCMSG hone chahiye.
+    why_critical: >
+      Agar FEDID/TOKEN failed registration mein aaye → security vulnerability.
+      Attacker partial credentials use kar sakta hai.
+    test_assertion: >
+      Registration response with QCSTATUS=N →
+      assert FEDID absent AND TOKEN absent in response.
+    common_mistake: "Sirf QCSTATUS=N check karna, FEDID/TOKEN absence verify nahi karna"
+
+  - id: QCI-02
+    name: fedid_token_present_on_success_registration
+    severity: P0
+    rule: >
+      Successful registration pe response mein FEDID, TOKEN, QCSTATUS=Y, QCMSG — charon hone chahiye.
+    test_assertion: >
+      Registration response with QCSTATUS=Y →
+      assert FEDID present AND TOKEN present AND QCSTATUS=Y AND QCMSG present.
+
+  - id: QCI-03
+    name: fedid_not_in_logs
+    severity: P0
+    rule: >
+      FEDID kisi bhi log file mein appear NAHI karna chahiye.
+      FEDID ek sensitive identifier hai — leakage security risk hai.
+    test_assertion: >
+      After any QC flow, grep logs for FEDID value → must not be found.
+    see_also: "skills/services/insta/coverage_ontology.yaml#log_assertion.fedid_not_leaked"
+    existing_coverage: "insta coverage_ontology mein hai — har QC test mein mandatory"
+
+  - id: QCI-04
+    name: token_not_in_logs
+    severity: P1
+    rule: >
+      TOKEN bhi sensitive hai — logs mein nahi aana chahiye.
+    test_assertion: "After QC flow, TOKEN value logs mein absent hona chahiye"
+
+  # ── SPID rules ────────────────────────────────────────────────────────────
+
+  - id: QCI-05
+    name: spid_mandatory_all_qc_operations
+    severity: P0
+    rule: >
+      SPID (Sub-merchant Payee ID furnished by ICICI) har QC operation mein mandatory hai:
+      Registration, OTP-Bank-Page, OTP-Merchant-Page (QCO), OTP-Merchant-Page (QCP).
+    missing_spid_behavior:
+      otp_bank_page: "Request treated as normal shopping mall transaction"
+      otp_merchant_page: "Error returned"
+    test_assertion: >
+      QC request without SPID → per-mode behavior verified.
+      OTP bank page: normal NB flow, no QC params in response.
+      OTP merchant page: error response.
+    common_mistake: "SPID sirf registration mein test karna, subsequent mein nahi"
+
+  # ── QCSTATUS rules ────────────────────────────────────────────────────────
+
+  - id: QCI-06
+    name: qcstatus_in_every_response
+    severity: P0
+    rule: >
+      QCSTATUS success aur failure dono cases mein response mein aana chahiye.
+      Sirf success case mein nahi — har response mein.
+    values:
+      Y: "QC setup/payment successful"
+      N: "QC setup failed ya disabled"
+    test_assertion: "Every QC-enabled request response mein QCSTATUS field present ho"
+
+  - id: QCI-07
+    name: qcstatus_y_requires_fedid_token
+    severity: P0
+    rule: >
+      Registration response mein QCSTATUS=Y → FEDID aur TOKEN ZAROOR present.
+      QCSTATUS=Y without FEDID/TOKEN → integration bug.
+    test_assertion: >
+      QCSTATUS=Y in registration response →
+      FEDID non-null AND TOKEN non-null.
+
+  # ── Verification rules ────────────────────────────────────────────────────
+
+  - id: QCI-08
+    name: verify_url_mandatory_before_service
+    severity: P0
+    rule: >
+      Merchant Verify URL call kare aur verification response ke basis pe hi
+      service provide kare. Callback/redirect response alone sufficient nahi hai.
+    source: "Document: 'Merchant to ensure of providing services basis verification response only'"
+    test_assertion: >
+      Verify URL (MD=V) call hona chahiye after every QC transaction.
+      Service provide karne se pehle verify response check ho.
+    see_also: callback_validation.yaml
+
+  # ── Registration flag rules ───────────────────────────────────────────────
+
+  - id: QCI-09
+    name: reg_flag_semantics
+    severity: P0
+    rule: >
+      REG=N: pehli baar registration request
+      REG=Y: registered user ka subsequent QC transaction
+      Any other value: treated as normal shopping mall request
+    test_assertions:
+      - REG=N with valid QC params → registration flow
+      - REG=Y with valid QC params + FEDID + TOKEN → QC payment
+      - REG=X (any other value) → normal NB flow
+    common_mistake: "REG field ki value validate nahi karna"
+
+  - id: QCI-10
+    name: qc_flag_must_be_Y
+    severity: P0
+    rule: >
+      QC=Y hona mandatory hai QC flow ke liye.
+      QC=N ya koi bhi aur value → treated as normal shopping mall transaction.
+    test_assertion: >
+      QC=N → normal NB flow, QC params ignore, FEDID/TOKEN NOT in response.
+
+  # ── Two-step OTP merchant page rules ─────────────────────────────────────
+
+  - id: QCI-11
+    name: tranid_must_come_from_qco_step
+    severity: P0
+    rule: >
+      QCP request (OTP validation) mein TRANID wahi hona chahiye jo
+      QCO request (OTP generation) ke response mein aaya.
+      TRANID tamper ya random value → failure.
+    test_assertion: >
+      QCP with TRANID from QCO response → SUCCESS.
+      QCP with wrong/random TRANID → FAILED response.
+    common_mistake: "TRANID hardcode karna ya generate karna instead of using QCO response"
+
+  - id: QCI-12
+    name: otp_length_constraint
+    severity: P1
+    rule: "OTP field max length 6 characters"
+    test_cases:
+      - valid_6_digit_otp → success
+      - more_than_6_chars → validation failure
+      - empty_otp → failure
+
+  # ── CG flag rules ─────────────────────────────────────────────────────────
+
+  - id: QCI-13
+    name: cg_flag_controls_bid_in_response
+    severity: P1
+    rule: >
+      CG=Y → BID (Bank payment reference no.) response mein aayega.
+      CG=N → BID response mein NAHI aayega.
+    test_assertion: >
+      CG=Y request → assert BID present in response.
+      CG=N request → assert BID absent in response.
+    common_mistake: "CG flag ka impact test nahi karna"

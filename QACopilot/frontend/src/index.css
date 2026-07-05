@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { color-scheme: dark; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #07070f;
+    color: #e8e8f2;
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a2a3d; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3a52; }
+
+  a { color: inherit; text-decoration: none; }
+}
+
+@layer components {
+  .status-dot-running {
+    @apply w-2 h-2 rounded-full bg-blue-400 animate-pulse;
+  }
+  .status-dot-completed {
+    @apply w-2 h-2 rounded-full bg-emerald-400;
+  }
+  .status-dot-failed {
+    @apply w-2 h-2 rounded-full bg-red-400;
+  }
+  .status-dot-queued {
+    @apply w-2 h-2 rounded-full bg-slate-400;
+  }
+
+  .card {
+    @apply bg-[#0e0e1a] border border-[#1e1e30] rounded-xl;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg
+           bg-violet-600 hover:bg-violet-500
+           text-white text-sm font-medium transition-all
+           shadow-[0_0_12px_rgba(124,58,237,0.3)]
+           hover:shadow-[0_0_16px_rgba(124,58,237,0.5)]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-3 py-1.5 rounded-lg
+           hover:bg-[#1a1a28] text-[#8888a0]
+           hover:text-[#e8e8f2] text-sm font-medium transition-colors;
+  }
+
+  .input {
+    @apply w-full px-3 py-2 rounded-lg bg-[#12121e] border border-[#252538]
+           text-[#e8e8f2] placeholder-[#4a4a62] text-sm
+           focus:outline-none focus:ring-1 focus:ring-violet-500/60 focus:border-violet-500/60
+           transition-colors;
+  }
+
+  .label {
+    @apply block text-xs font-medium text-[#8888a0] mb-1.5;
+  }
+}

@@ -1,0 +1,48 @@
+golden_id: GT-016
+rank: 16
+class: scripts.UPI.OnlineUpi.AxisUpiOnline.AxisUpiOnlineTransactionsTest
+method: e2eSuccessAxisUpiTransaction
+domain: UPI
+scenario_type: positive
+lifecycle_steps:
+- Initialize a transaction via InitTxn API using Axis merchant config, a customer
+  ID, and amount 2.00
+- Build a ProcessTxnV1 request with payment mode UPI, a valid Axis VPA (AxisVPAs.validVpa),
+  and auth mode USRPWD
+- Execute ProcessTxnV1 and assert the intermediate API response reports resultStatus=S,
+  resultCode=0000, resultMsg=Success
+- Submit the ProcessTxnV1 response JSON as a browser form to drive the redirect/collect
+  handoff
+- Wait for ResponsePage to load and validate all transaction outcome fields end-to-end
+lifecycle_steps_note: Source truncated at ResponsePage validation chain; full assertion
+  list inferred from visible fluent calls
+mandatory_assertions:
+- processTxnV1Response.resultInfo.resultStatus == "S"
+- processTxnV1Response.resultInfo.resultCode == "0000"
+- processTxnV1Response.resultInfo.resultMsg == "Success"
+- ResponsePage.bankTxnId is NON_EMPTY
+- ResponsePage.currency == "INR"
+- ResponsePage.mid == axisMerchant.getId()
+- ResponsePage.orderId == initTxnDTO.orderFromBody()
+- ResponsePage.respCode == Constants.ResponseCode.TXN_SUCCESS.getRespCode()
+- ResponsePage.respMsg == Constants.ResponseCode.TXN_SUCCESS.getRespMsg()
+- ResponsePage.status == Constants.TXNSTATUS.TXN_SUCCESS.toString()
+- ResponsePage.txnAmount == parsed double of initTxnDTO.txnAmountFromBody() (2-decimal
+  precision)
+- ResponsePage.txnDate matches current Date
+- ResponsePage.txnId is NON_EMPTY
+api_classes_used:
+- InitTxnDTO
+- InitTxn
+- ProcessTxnV1Request
+- ProcessTxnV1Response
+- NativeHelpers
+- CommonHelpers
+providers:
+- AXIS
+merchant_type: null
+key_insight: The test dual-validates both the intermediate ProcessTxnV1 API response
+  and the final browser ResponsePage, ensuring that Axis UPI collect flow maintains
+  end-to-end field consistency — a failure at the API layer would normally mask incorrect
+  browser-rendered outcome fields.
+extracted_on: 2026-06-06

@@ -1,0 +1,102 @@
+# forbidden-tokens.yaml — insta (instaproxy)
+#
+# Instaproxy-specific forbidden patterns.
+# Global forbidden tokens live in test_impl_agent.py.
+
+forbidden:
+  # Allow LocalConfig.INSTA_CREATE_ORDER_KEY — ban raw key material when this substring
+  # appears WITHOUT going through LocalConfig.
+  - token: "INSTA_CREATE_ORDER_KEY"
+    except_if_also_present: "LocalConfig."
+    reason: >
+      Never hardcode the AES encryption key literal. Read via LocalConfig.INSTA_CREATE_ORDER_KEY only.
+
+  - token: "\"PTYES\""
+    reason: >
+      PTYES is the Paytm UPI PSP bank code for JustPay/PTYES flow specifically.
+      For generic bankcode endpoints use the {bankcode} parameter pattern from
+      Constants.InstaProxyService paths, not a hardcoded string.
+      Only use "PTYES" when testing the JustPay callback path explicitly.
+
+  # UPICreateOrder: cookbook requires encryptRequest — substring rules cannot prove that;
+  # rely on compile + cookbook instead (unconditional ".buildRequest(" banned valid tests).
+
+  # Ban strict HTTP 200-only assertions together with generic bankcode callback usage.
+  - token: "postBankResponseGenericBankCode"
+    apply_if_also_present: ".isEqualTo(200)"
+    reason: >
+      Generic bankcode BankResponse callbacks may return 302 redirects — use
+      assertThat(statusCode).isIn(200, 302, 500), not bare isEqualTo(200).
+
+  - token: "/instaproxy/withdraw/request.htm"
+    reason: >
+      Use Constants.InstaProxyService.WITHDRAW_REQUEST constant instead of the
+      hardcoded path string.
+
+  # Framework method name is intentionally misspelled — "correcting" breaks TestNG/XML includes.
+  - token: validateSuccessfulPCFTransactionviaICICINB
+    reason: >
+      Wrong @Test name. Use validateSucessfullPCFTransactionviaICICINB (missing one "s")
+      so it matches existing classes (PGOnly, redirectionalflowP0NewCases, ProcessTransactionTests).
+
+  - token: validateSuccessfullPCFTransactionviaICICINB
+    reason: >
+      Wrong spelling. Must be validateSucessfullPCFTransactionviaICICINB to match codebase and suite XML.
+
+  # NET_BANKING in BankResponse callback param maps breaks the contract (use PAYMENTMODE "NB").
+  # E2E tests often mention NET_BANKING (FetchPayInstrument) in the same method as callback params.
+  - token: PAYMENTMODE
+    apply_if_also_present: "NET_BANKING"
+    except_if_also_present_any:
+      - setPaymentMode
+      - BankResponseServiceAPI
+      - postBankResponseGenericBankCode
+    reason: >
+      Ban PAYMENTMODE value "NET_BANKING" in BankResponse callback maps only.
+      Use params.put("PAYMENTMODE", "NB"). ProcessTxnV1 may still use setPaymentMode("NET_BANKING").
+
+  # ICICICorporateNBQCService is a service-layer class from the instaproxy repo.
+  # It does NOT exist in pgp_automation and cannot be imported in test code.
+  - token: ICICICorporateNBQCService
+    reason: >
+      ICICICorporateNBQCService is an instaproxy service implementation class — it does NOT
+      exist in pgp_automation. Never instantiate or reference it in test code.
+      For Merchant OTP flow assertions, use LogsValidationHelper.verifyLogsOnPod() and assert
+      log strings like "MD=QCOTG", "PAYER_MOBILE_NO", "merchant OTP".
+
+  # Constants.PayMode.NET_BANKING does not exist — the enum value is NB.
+  - token: "Constants.PayMode.NET_BANKING"
+    reason: >
+      Constants.PayMode does not have a NET_BANKING constant. The correct enum value is
+      Constants.PayMode.NB (paymentMode = "Net Banking"). For ProcessTxnV1 channel string
+      use setPaymentMode("NET_BANKING") directly, not via enum.
+
+  # DriverManager.getDriver() requires an import not present in InstaproxyValidation.
+  # InstaproxyValidation is an API-level test — use log assertions, not browser page source.
+  - token: "DriverManager.getDriver()"
+    apply_if_also_present: "InstaproxyValidation"
+    reason: >
+      InstaproxyValidation does not import DriverManager (com.paytm.framework.core.DriverManager).
+      For QC HTML template assertions use log strings (LogsValidationHelper) instead of
+      getPageSource(). Pattern: softly.assertThat(logs).contains("icicicorpnbqc").
+
+  # @Owner is not @Repeatable — two consecutive @Owner annotations always indicate a bug.
+  # Detect the most common LLM hallucination: stacking Constants.Owner.* with static imports.
+  - token: "@Owner(CHAKSHU)"
+    apply_if_also_present: "@Owner(Constants.Owner"
+    reason: >
+      io.qameta.allure.Owner is not a @Repeatable annotation — multiple @Owner on one method
+      causes a compile error. Use exactly one: @Owner(Constants.Owner.MOHIT_KHARE).
+
+  - token: "@Owner(MOHIT_KHARE)"
+    apply_if_also_present: "@Owner(Constants.Owner.MOHIT_KHARE)"
+    reason: >
+      Duplicate @Owner detected (static import + qualified form on same method).
+      Use exactly one @Owner annotation per method.
+
+  # Wrong ExtendInfo import for ProcessTxnV1 — NativeDTO.InitTxn.ExtendInfo has no setAdditionalInfo().
+  - token: "NativeDTO.InitTxn.ExtendInfo"
+    reason: >
+      com.paytm.dto.NativeDTO.InitTxn.ExtendInfo does NOT have setAdditionalInfo() and is
+      incompatible with ProcessTxnV1Request.Builder.setExtendInfo().
+      Use: import com.paytm.dto.processTransactionV1.ExtendInfo;

@@ -1,0 +1,166 @@
+# S2S Verification — Card Acquiring Domain
+#
+# Server-to-Server trust model. S2S authoritative hai — callback/redirect untrusted.
+# Yeh PG ka primary fraud defense mechanism hai.
+#
+# Runtime usage:
+#   ContextTestAgent: S2S mismatch scenarios identify karne ke liye
+#   QAPlanAgent: tamper scenarios aur mismatch test cases derive karne ke liye
+#   TestImplAgent: exact assertion — kya verify karna hai aur kya hona chahiye
+#
+# Retrieval keys: S2S, server-to-server, ESN, verification, callback tamper, mismatch
+
+domain: card_acquiring
+artifact: s2s_verification
+version: "1.0"
+retrieval_keys:
+  - S2S
+  - server-to-server
+  - S2S verification
+  - ESN
+  - ESN match
+  - verification
+  - tamper
+  - callback trust
+  - amount mismatch
+  - txn ID mismatch
+
+# ─────────────────────────────────────────────────────────────
+# Trust Model
+# ─────────────────────────────────────────────────────────────
+
+trust_model:
+  authoritative_source: S2S response (bank API se direct)
+  untrusted_sources:
+    - HTTP redirect / callback (customer browser se aata hai — tamper ho sakta hai)
+    - Frontend success claim
+    - Webhook payload (sign verify ke bina)
+  principle: >
+    PG khud bank se independently confirm karta hai txn ID aur amount.
+    Customer browser par kabhi trust nahi karna chahiye — tamper risk hai.
+  when_s2s_occurs:
+    - authorization: "Auth call ke response mein ya alag S2S call se"
+    - capture: "Capture confirm karne par"
+    - status_query: "Pending txn ko resolve karne par"
+
+# ─────────────────────────────────────────────────────────────
+# Verification Rules
+# ─────────────────────────────────────────────────────────────
+
+rules:
+
+  - id: S2S-01
+    name: esn_match
+    field: ESN (External Serial Number)
+    rule: >
+      S2S response mein returned ESN == PG ne bank ko bheja ESN.
+      Har transaction type ke liye mandatory.
+    applies_to: [forward, pre_auth, emi, capture, refund]
+    violation_action: park_as_pending
+    test_cases:
+      - name: esn_match_success
+        setup: "Bank echoes correct ESN in S2S"
+        expected: "Proceed to SUCCESS/FAILURE based on bank response code"
+      - name: esn_mismatch_pending
+        setup: "Bank returns different ESN or wrong order ID"
+        expected: "txn.state = PENDING regardless of response code"
+      - name: esn_absent_in_s2s
+        setup: "S2S response has no ESN field"
+        expected: "txn.state = PENDING"
+
+  - id: S2S-02
+    name: amount_match_on_success
+    field: TXNAMOUNT
+    rule: >
+      Successful forward txn: S2S response amount == order amount.
+      Mismatch pe PENDING — SUCCESS allowed nahi.
+    applies_to: [forward, capture]
+    condition: response_code_indicates_success
+    violation_action: park_as_pending
+    test_cases:
+      - name: amount_match_success
+        setup: "S2S returns same amount as order"
+        expected: txn.state = SUCCESS
+      - name: amount_lower_in_s2s_pending
+        setup: "Order = ₹100, S2S returns ₹1 (tampered payment)"
+        expected: txn.state = PENDING
+      - name: amount_higher_in_s2s_pending
+        setup: "Order = ₹100, S2S returns ₹110"
+        expected: txn.state = PENDING
+
+  - id: S2S-03
+    name: partial_refund_amount_in_s2s
+    field: REFUNDAMOUNT
+    rule: >
+      Partial refund S2S: verify hone wala amount = partial refund amount (order total nahi).
+    applies_to: [partial_refund]
+    test_cases:
+      - name: partial_refund_correct_amount
+        setup: "₹50 refund on ₹100 order, S2S returns ₹50"
+        expected: refund.state = SUCCESS
+      - name: partial_refund_s2s_returns_full_amount
+        setup: "₹50 refund, S2S returns ₹100"
+        expected: refund.state = PENDING (amount mismatch)
+
+  - id: S2S-04
+    name: callback_alone_insufficient
+    rule: >
+      Browser callback mein SUCCESS ya koi bhi status aaye — S2S verify kiye bina
+      final state set nahi karna.
+    attack_vectors:
+      amount_tamper:
+        description: "Attacker browser mein amount ₹100 → ₹1 change karta hai"
+        defense: "S2S mein ₹1 aayega, order ₹100 hai → mismatch → PENDING"
+      status_injection:
+        description: "Attacker callback params mein status=SUCCESS inject karta hai"
+        defense: "S2S status authoritative hai — callback status ignore karo"
+      esn_swap:
+        description: "Attacker purane successful txn ka ESN new txn mein inject karta hai"
+        defense: "S2S ESN match fails → PENDING"
+    test_cases:
+      - name: success_callback_without_s2s
+        setup: "Callback shows SUCCESS but S2S not yet called"
+        expected: "Must NOT set txn.state = SUCCESS"
+      - name: tampered_amount_callback
+        setup: "Callback amount = ₹1, order amount = ₹100, S2S returns ₹1"
+        expected: txn.state = PENDING (S2S amount mismatch)
+      - name: injected_status_success_callback
+        setup: "Callback status=SUCCESS but bank actually declined"
+        expected: "S2S confirms failure → txn.state = FAILURE or PENDING"
+
+  - id: S2S-05
+    name: s2s_timeout_parks_pending
+    rule: >
+      S2S call itself timeout ho jaye → PENDING (bank ka actual status unknown hai).
+    test_cases:
+      - name: s2s_call_timeout
+        setup: "S2S HTTP call times out"
+        expected: txn.state = PENDING
+      - name: s2s_call_exception
+        setup: "S2S HTTP call throws exception"
+        expected: txn.state = PENDING
+
+# ─────────────────────────────────────────────────────────────
+# Complete Mismatch Test Matrix
+# ─────────────────────────────────────────────────────────────
+
+mismatch_test_matrix:
+  - scenario: ESN matches, amount matches, success code    → SUCCESS
+  - scenario: ESN mismatch (any response code)            → PENDING
+  - scenario: Amount mismatch on success response         → PENDING
+  - scenario: S2S timeout                                 → PENDING
+  - scenario: S2S exception / no response                 → PENDING
+  - scenario: S2S success but callback tampered           → PENDING (S2S wins)
+  - scenario: Partial refund S2S amount ≠ partial amount  → PENDING
+  - scenario: Refund S2S ESN mismatch                     → PENDING
+  - scenario: Refund S2S amount mismatch                  → PENDING
+
+# ─────────────────────────────────────────────────────────────
+# Coverage requirement
+# ─────────────────────────────────────────────────────────────
+
+minimum_coverage:
+  - "S2S-01: ESN match test (at least 1 success + 1 mismatch)"
+  - "S2S-02: Amount match test (at least 1 match + 1 mismatch)"
+  - "S2S-04: Callback tamper scenario (at least 1)"
+  - "S2S-05: S2S timeout → PENDING (at least 1)"

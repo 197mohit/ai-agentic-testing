@@ -1,0 +1,53 @@
+# java-api-index.yaml — pgp-automation
+#
+# Core shared classes for ALL pgp_automation tests.
+# Service-specific skills (insta, merchant-status, etc.) extend this list.
+# All paths relative to pgp_automation/src/main/java unless noted.
+
+# Core API wrappers used by most tests
+api_classes:
+  - com/paytm/api/TxnStatus.java
+  - com/paytm/api/GetPaymentStatus.java
+
+# Core DTOs
+dto_classes:
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/GetPaymentStatusDTO.java
+
+# Core helpers
+helper_classes:
+  - com/paytm/apphelpers/CommonHelpers.java
+
+# Shared framework classes — always included
+shared_classes:
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CheckoutPage.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/pages/CashierPageFactory.java
+  - com/paytm/pages/ResponsePage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Autumn framework base classes
+# (relative to autumn/autumn/src/main/java)
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+# Minimal subset for TestImplAgent first-pass generation
+minimal:
+  api_classes:
+    - com/paytm/api/TxnStatus.java
+  dto_classes:
+    - com/paytm/dto/OrderFactory.java
+    - com/paytm/dto/PaymentDTO.java
+  helper_classes: []
+  shared_classes:
+    - com/paytm/appconstants/Constants.java
+    - com/paytm/pages/CashierPageFactory.java
+    - com/paytm/pages/ResponsePage.java
+    - com/paytm/base/test/PGPBaseTest.java
+    - com/paytm/LocalConfig.java
+  autumn_classes: []

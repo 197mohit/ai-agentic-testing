@@ -1,0 +1,12 @@
+# Shared Net Banking provider patterns — loaded when any NB provider (icici_nb, hdfc_nb, …) matches.
+# Not scanned for keyword matching (filename starts with _).
+
+id: netbanking_base
+family: netbanking
+priority: 0
+prompt_body: |
+  ## NET BANKING — SHARED CALLBACK RULES (instaproxy / PG2)
+
+  - **BankResponseService** HTTP status: always `assertThat(resp.getStatusCode()).isIn(200, 302, 500)` — never bare `isEqualTo(200)` for generic bank callbacks (302 redirects are valid).
+  - **Params:** `PAYMENTMODE` for callback maps is typically `"NB"` (not `"NET_BANKING"`). ProcessTxnV1 uses `setPaymentMode("NET_BANKING")`; ResponsePage / TxnStatus validations often use `"NB"`.
+  - **TxnStatus vs GPS:** Do not mix root-level TxnStatus JSON shapes with nested `body.resultInfo` GetPaymentStatus shapes in one assertion block.

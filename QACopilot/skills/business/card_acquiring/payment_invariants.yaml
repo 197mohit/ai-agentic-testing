@@ -1,0 +1,185 @@
+# Payment Invariants — Card Acquiring Domain
+#
+# Universal axioms. Har card txn mein yeh rules MUST hold karein.
+# Koi exception nahi — explicitly signed-off cases ko chhod ke.
+#
+# Severity:
+#   P0 — Har test mein mandatory. Agar test cover nahi karta → test invalid hai.
+#   P1 — Happy-path aur standard flow tests mein mandatory.
+#   P2 — Specific scenario tests mein mandatory.
+#
+# Runtime usage:
+#   QAPlanAgent: test plan mein mandatory assertion derive karne ke liye
+#   TestImplAgent: "what must be asserted" ground truth ke roop mein
+#
+# Retrieval keys: invariant, payment, card, acquiring, S2S, ESN, timeout, PreAuth
+
+domain: card_acquiring
+artifact: payment_invariants
+version: "1.0"
+retrieval_keys:
+  - payment invariant
+  - card acquiring
+  - S2S verification
+  - ESN
+  - timeout
+  - pre_auth
+  - PreAuth
+  - RuPay
+  - scheme routing
+  - CVV-less
+
+invariants:
+
+  # ── S2S verification rules ────────────────────────────────────────────────
+
+  - id: PI-01
+    name: esn_match_mandatory
+    severity: P0
+    rule: >
+      Har transaction ke liye S2S response mein ESN (External Serial Number)
+      wahi hona chahiye jo PG ne bank ko bheja tha.
+    applies_to: [forward, pre_auth, emi, capture]
+    violation_action: park_as_pending
+    test_assertion: >
+      S2S response mein ORDERID/ESN == PG ne send kiya ESN.
+      Mismatch pe txn state = PENDING.
+    common_mistake: "Sirf callback ESN check karna — S2S ESN separately verify karna zaroori hai"
+
+  - id: PI-02
+    name: amount_match_on_success
+    severity: P0
+    rule: >
+      Successful forward txn ke liye: S2S response mein amount
+      wahi hona chahiye jo order amount hai. Mismatch pe PENDING.
+    applies_to: [forward, capture]
+    condition: s2s_reports_success
+    violation_action: park_as_pending
+    test_assertion: >
+      S2S amount == order amount.
+      ₹100 order pe S2S mein ₹1 aye → PENDING, SUCCESS nahi.
+    common_mistake: "Amount sirf callback se validate karna — S2S amount separately check zaroori"
+
+  - id: PI-03
+    name: never_auto_success
+    severity: P0
+    rule: >
+      S2S verification ke bina kabhi bhi transaction ko SUCCESS mark NAHI karna.
+      Callback/redirect success claim sufficient NAHI hai.
+    risk_if_violated:
+      - payment_fraud: "Attacker tampers callback to fake success"
+      - revenue_leakage: "False success credits customer without actual payment"
+    test_assertion: "SUCCESS state sirf S2S confirm karne ke baad hi set hona chahiye"
+    see_also: callback_validation.yaml
+
+  - id: PI-04
+    name: rrn_must_be_received
+    severity: P1
+    rule: >
+      Multi-step bank interaction mein Bank Transaction ID / RRN zaroor receive hona chahiye.
+      Agar nahi mila → bank se clarification leni chahiye.
+    exception_handling: >
+      Agar bank confirms woh provide nahi karta:
+      integration completion mail mein document karo.
+    test_assertion: "Successful txn mein BANKTXNID / RRN field non-empty hona chahiye"
+    use_for: [dispute_resolution, reconciliation]
+
+  # ── Timeout state routing rules ──────────────────────────────────────────
+
+  - id: PI-05
+    name: bank_form_timeout_is_failed
+    severity: P0
+    rule: >
+      Bank Form call par koi bhi timeout (connect/read) ya exception → FAILED.
+      PENDING nahi — FAILED.
+    rationale: "User ne bank ka page dekha hi nahi → txn initiate hua hi nahi"
+    contrast: "Authorization/Status Query timeouts → PENDING"
+    test_assertion: "Bank Form timeout → txn.state == FAILED"
+    common_mistake: "Bank Form timeout ko auth timeout ki tarah PENDING treat karna"
+    see_also: timeout_behavior.yaml
+
+  - id: PI-06
+    name: auth_timeout_is_pending
+    severity: P0
+    rule: >
+      Authorization call par koi bhi timeout ya exception → PENDING (FAILED nahi).
+    rationale: "Bank ne process kar liya hoga — bina S2S confirm kiye FAILED nahi keh sakte"
+    risk_if_wrong_direction:
+      FAILED_instead_of_PENDING: "User debited par PG shows failure → dispute"
+    test_assertion: "Auth timeout → txn.state == PENDING"
+    see_also: timeout_behavior.yaml
+
+  # ── Gateway capability constraints ───────────────────────────────────────
+
+  - id: PI-07
+    name: pre_auth_gateway_restriction
+    severity: P0
+    rule: >
+      Pre-Auth sirf supported gateways par route honi chahiye.
+      SBI, BOB, Kotak ke kisi bhi gateway par Pre-Auth route karna defect hai.
+    unsupported_banks: [SBI, BOB, Kotak]
+    supported_banks: [HDFC, AXIS, AMEX]
+    supported_icici: [ICCY, ICIA]  # only these two ICICI gateways
+    test_assertion: >
+      Pre-Auth txn SBI/BOB/Kotak gateway tak pahunchne se pehle reject hona chahiye.
+      System level par iska guard hona chahiye.
+    common_mistake: "Assuming sab banks Pre-Auth support karte hain"
+
+  - id: PI-08
+    name: scheme_routing_per_gateway
+    severity: P0
+    rule: >
+      Har gateway sirf apne supported schemes ke liye transactions process karega.
+      AMEX gateways sirf Amex cards, RuPay sirf RuPay-live gateways.
+    critical_cases:
+      AMEX_gateways: "Sirf Amex scheme — Visa/MC/RuPay yahan route karna wrong hai"
+      RuPay_not_live: [AXIA, BOBNR, HDFCADV, ICCY, ICIA, ICICIDIRECT, ICICIPAY, IICT, IMSO, ISBI, IBOB]
+      Diners_only_on: [HDFC, HDFCPAY, HDFI]
+    test_assertion: >
+      Non-Amex card AMEX gateway pe route na ho.
+      RuPay card "Not Live" gateway pe route na ho.
+    see_also: bank_integration_risks.yaml
+
+  - id: PI-09
+    name: international_leg_restrictions
+    severity: P1
+    rule: >
+      International acquiring legs (IAXI, IHDF, IBOB, IICT, IMEX, IRBH, ICIS) pe:
+      - PreAuth mostly unsupported
+      - CVV-less unsupported
+      - ICIS data incomplete — use karna forbidden
+    test_assertion: >
+      International gateway par PreAuth ya CVV-less attempt karna →
+      system reject kare ya domestic gateway pe fallback kare.
+
+  - id: PI-10
+    name: emi_only_gateway_routing
+    severity: P0
+    rule: >
+      ISBI aur KSBI EMI-only gateways hain — sirf SBI card EMI transactions ke liye.
+      Regular credit/debit card txns kabhi inhe route nahi hone chahiye.
+    gateways: [ISBI, KSBI]
+    test_assertion: >
+      Non-EMI txn ISBI/KSBI tak nahi pahunche.
+      Non-SBI card ISBI/KSBI tak nahi pahunche.
+
+  - id: PI-11
+    name: icis_forbidden_in_routing
+    severity: P0
+    rule: >
+      ICIS gateway code production routing ya merchant commitment mein use FORBIDDEN hai.
+      Source data mein ICIS row incomplete hai — Inst Code, schemes, paymode sab missing.
+    action: "Verify aur complete karo pehle, tab use karo"
+    test_assertion: "ICIS gateway par koi bhi txn route nahi hona chahiye"
+    see_also: bank_integration_risks.yaml#ICICI.risks.ICIS_incomplete
+
+  - id: PI-12
+    name: axwd_restricted_to_native_otp
+    severity: P0
+    rule: >
+      AXWD gateway sirf AXIS Issuer / Guest Checkout / Issuer Token txns ke liye hai.
+      Regular credit card transactions AXWD tak route nahi hone chahiye.
+    test_assertion: >
+      Regular card txn AXWD tak nahi pahunche.
+      Native OTP / Guest Checkout path hi AXWD reach kare.
+    see_also: transaction_lifecycle.yaml#TL-04

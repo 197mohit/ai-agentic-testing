@@ -1,0 +1,13 @@
+forbidden:
+  - token: "sdlc_automation_branch"
+    reason: coft-center automation uses CoftServiceMaster, not the default PG automation branch.
+    message: Set automation_base_branch to CoftServiceMaster in services.yaml for coft-center.
+
+  - token: "testsuite/temp/COFT-Sanity"
+    reason: COFT-Sanity.xml lives at testsuite root, not under temp/.
+    message: Use testsuite/COFT-Sanity.xml or Jenkins param COFT-Sanity.xml for sanity runs.
+
+  - token: "tokenType=\"SSO\""
+    apply_if_also_present: "SavedCardByMidCustId"
+    reason: SavedCardByMidCustId accepts JWT only; SSO causes security rejection.
+    message: Use tokenType JWT with VALID_VAULT_JWT_KEY for mid+custId COFT APIs.

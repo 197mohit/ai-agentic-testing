@@ -1,0 +1,144 @@
+# Business Invariants — merchant-status (ms-pgp GetPaymentStatus)
+#
+# Ye rules EVERY generated test case mein enforce hone chahiye.
+# LLM inhe "what MUST be true" ke roop mein treat kare — optional nahi hain.
+#
+# Severity:
+#   P0 — Har test mein hona ZAROOR hai
+#   P1 — Happy-path tests mein mandatory
+#   P2 — Specific scenario tests mein mandatory
+
+version: "1.0"
+service: merchant-status
+
+invariants:
+
+  # ── Response shape rules ──────────────────────────────────────────────────
+
+  - id: INV-MS-001
+    scope: all_tests
+    severity: P0
+    rule: >
+      GetPaymentStatus HAMESHA HTTP 200 deta hai — even for failed/non-existent orders.
+      4xx ya 5xx assert NAHI karna. Failure body mein resultStatus = "F" hoga, status code 200 rahega.
+    bad_pattern: |
+      assertThat(response.getStatusCode()).isEqualTo(404);  // WRONG — 404 nahi aata
+    good_pattern: |
+      assertThat(response.getStatusCode()).isEqualTo(200);
+      assertThat(response.jsonPath().getString("body.resultInfo.resultStatus")).isEqualTo("F");
+
+  - id: INV-MS-002
+    scope: all_tests
+    severity: P0
+    rule: >
+      TxnStatus aur GetPaymentStatus ke response shapes BILKUL ALAG hain — KABHI mix nahi karna:
+      TxnStatus      → root-level fields: STATUS, ORDERID, RESPMSG, RESPCODE
+      GetPaymentStatus → nested: body.resultInfo.resultStatus, body.orderId, body.txnAmount
+      Dono ek saath ek assertion block mein use NAHI karne.
+    bad_pattern: |
+      // TxnStatus field GetPaymentStatus response pe — WRONG
+      assertThat(response.jsonPath().getString("STATUS")).isEqualTo("TXN_SUCCESS");
+    good_pattern: |
+      // GetPaymentStatus ke liye:
+      assertThat(response.jsonPath().getString("body.resultInfo.resultStatus")).isEqualTo("TXN_SUCCESS");
+      // TxnStatus ke liye (alag object):
+      txnStatus.validateStatus("TXN_SUCCESS");
+
+  # ── Pre-condition: payment must complete first ─────────────────────────────
+
+  - id: INV-MS-003
+    scope: happy_path_tests
+    severity: P0
+    rule: >
+      GetPaymentStatus call karne se PEHLE TxnStatus.executeUntilNotPending() zaroor call karo.
+      PENDING state mein GetPaymentStatus ambiguous results de sakta hai.
+      Sequence: Payment complete → TxnStatus terminal → GetPaymentStatus call.
+    good_pattern: |
+      // 1. Payment complete karo (UI ya API)
+      // 2. TxnStatus se confirm karo
+      TxnStatus txnStatus = new TxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();
+      // 3. Ab GetPaymentStatus call karo
+      GetPaymentStatusDTO dto = new GetPaymentStatusDTO.Builder(orderDTO.getORDER_ID(), merchant).build();
+      Response gpsResponse = GetPaymentStatus.execute(dto);
+
+  # ── Required fields rules ─────────────────────────────────────────────────
+
+  - id: INV-MS-004
+    scope: success_tests
+    severity: P1
+    rule: >
+      TXN_SUCCESS response mein ye 4 fields ZAROOR present aur non-null hone chahiye:
+      body.orderId, body.txnAmount, body.txnId, body.createTime
+      Sirf resultStatus assert karna insufficient hai.
+    good_pattern: |
+      JsonPath jp = gpsResponse.jsonPath();
+      assertThat(jp.getString("body.resultInfo.resultStatus")).isEqualTo("TXN_SUCCESS");
+      assertThat(jp.getString("body.orderId")).isNotNull();
+      assertThat(jp.getString("body.txnAmount")).isNotNull();
+      assertThat(jp.getString("body.txnId")).isNotNull();
+      assertThat(jp.getString("body.createTime")).isNotNull();  // PG-1485: always non-null
+
+  - id: INV-MS-005
+    scope: failure_tests
+    severity: P1
+    rule: >
+      Non-existent order ke liye response mein:
+      - body.resultInfo.resultStatus = "F"
+      - body.resultInfo.resultCode isNotNull (exact code verify mat karo unless tested in QA)
+      Common codes: "4004" = order not found, "1000" = invalid merchant
+    good_pattern: |
+      String nonExistentOrderId = "NONEXISTENT_" + System.currentTimeMillis();
+      // ... execute GetPaymentStatus
+      assertThat(jp.getString("body.resultInfo.resultStatus")).isEqualTo("F");
+      assertThat(jp.getString("body.resultInfo.resultCode")).isNotNull();
+
+  # ── AggrMid / Builder rules ───────────────────────────────────────────────
+
+  - id: INV-MS-006
+    scope: all_tests
+    severity: P0
+    rule: >
+      PGOnly merchants ke liye getAggrMid() null return karta hai.
+      GetPaymentStatusDTO 2-param Builder use karo — 3-param wala (orderId, mid, aggrMid) use NAHI karna.
+    bad_pattern: |
+      new GetPaymentStatusDTO.Builder(orderId, mid, orderDTO.getAggrMid()).build()  // null aggrMid
+    good_pattern: |
+      new GetPaymentStatusDTO.Builder(orderId, merchant).build()
+
+  # ── FF4J feature flag rules ───────────────────────────────────────────────
+
+  - id: INV-MS-007
+    scope: feature_flag_tests
+    severity: P0
+    rule: >
+      Feature flag dependent tests mein @BeforeClass mein DB check ZAROOR karo.
+      Flag off hone par SkipException throw karo — test fail nahi hona chahiye.
+    good_pattern: |
+      @BeforeClass
+      public void checkFeatureFlag() {
+          boolean flagEnabled = DBHelper.isFF4JFlagEnabled("merchantStatus.addCustIdInV2OrderStatusResponse");
+          if (!flagEnabled) {
+              throw new SkipException("FF4J flag merchantStatus.addCustIdInV2OrderStatusResponse is OFF");
+          }
+      }
+
+  # ── OrderStatusV2 rules ───────────────────────────────────────────────────
+
+  - id: INV-MS-008
+    scope: v2_tests
+    severity: P1
+    rule: >
+      OrderStatusV2API mein JWT token ZAROOR chahiye — LocalConfig.JWT_KEY use karo.
+      Bina JWT ke request unauthorized fail ho jaayegi.
+
+  - id: INV-MS-009
+    scope: cust_id_tests
+    severity: P1
+    rule: >
+      custId test mein setCUST_ID() OrderFactory builder pe set karna zaroor hai.
+      Bina setCUST_ID ke response mein custId field null/empty aayega — assertion meaningless hogi.
+    good_pattern: |
+      OrderDTO orderDTO = new OrderFactory.WalletOnly(MerchantType.PGOnly, theme)
+              .setTXN_AMOUNT("1").setCUST_ID("cust123").build();

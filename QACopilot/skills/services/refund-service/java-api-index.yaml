@@ -1,0 +1,75 @@
+# java-api-index.yaml — refund-service
+# All paths relative to pgp_automation/src/main/java (or autumn_classes root).
+
+# Service-specific API wrapper classes
+api_classes:
+  - com/paytm/api/RefundApi.java
+  - com/paytm/api/RefundStatusApi.java
+  - com/paytm/api/MasterRefund.java
+  - com/paytm/api/MasterRefundStatusApi.java
+  - com/paytm/api/RefundCustomSync.java
+  - com/paytm/api/refund/SyncRefund.java
+
+# Service-specific DTO / request classes
+dto_classes:
+  - com/paytm/dto/masterRefund/MasterRefundBody.java
+
+# Service-specific helper classes
+helper_classes:
+  - com/paytm/apphelpers/RefundStatusHelper.java
+  - com/paytm/apphelpers/RefundStatusV1Helper.java
+  - com/paytm/apphelpers/PGPHelpers.java
+  - com/paytm/apphelpers/LogsValidationHelper.java
+  - com/paytm/ServerConfigProvider.java
+
+# Shared framework classes (needed by all services)
+shared_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Autumn framework base classes
+# (relative to autumn/autumn/src/main/java)
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+minimal:
+  api_classes:
+    - com/paytm/api/RefundApi.java
+    - com/paytm/api/RefundStatusApi.java
+  dto_classes:
+    - com/paytm/dto/masterRefund/MasterRefundBody.java
+  helper_classes:
+    - com/paytm/apphelpers/RefundStatusHelper.java
+    - com/paytm/apphelpers/PGPHelpers.java
+    - com/paytm/apphelpers/LogsValidationHelper.java
+    - com/paytm/ServerConfigProvider.java
+  shared_classes:
+    - com/paytm/appconstants/Constants.java
+    - com/paytm/LocalConfig.java
+  autumn_classes: []
+
+# Service-specific rewrite rules — derived from forbidden-tokens.yaml reason fields.
+rewrite_rules:
+  # executeAndReturn() does not exist — use execute()
+  - wrong: ".executeAndReturn()"
+    correct: ".execute()"
+    reason: "BaseApi only has execute() — executeAndReturn() does not exist"
+
+  # executeTxnStatus() does not exist — use execute()
+  - wrong: ".executeTxnStatus()"
+    correct: ".execute()"
+    reason: "TxnStatus only has execute() — executeTxnStatus() does not exist"
+  # Source: forbidden-tokens.yaml → "RefundStatusV1Helper uses .asserAll() (single t) — typo in source"
+  # ONLY applies when RefundStatusV1Helper is present; RefundStatusHelper correctly uses assertAll()
+  # NOTE: This is a conditional rule — yaml loader applies it globally, but the forbidden check
+  #       has apply_if_also_present logic. For now: safe to always fix since the token is always wrong
+  #       in non-V1Helper contexts anyway.
+  - wrong: "RefundStatusV1Helper.assertAll()"
+    correct: "RefundStatusV1Helper.asserAll()"
+    reason: "RefundStatusV1Helper has typo asserAll (one t) — intentional in source, must match"

@@ -1,0 +1,58 @@
+service: native-mf
+
+entries:
+  - java_class: InitTxnDTO.Builder
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setRequestType
+    signature: "Builder setRequestType(String requestType)"
+    description: "Set requestType='NATIVE_MF' for mutual fund scenario. MANDATORY."
+    compile_success_weight: 1.0
+
+  - java_class: InitTxnDTO.Builder
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setAggrMid
+    signature: "Builder setAggrMid(String aggrMid)"
+    description: "Set aggregator MID. MANDATORY for NATIVE_MF AGG flow — use aggMerchant.getId()."
+    compile_success_weight: 1.0
+
+  - java_class: InitTxnDTO.Builder
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setSplitSettlementInfo
+    signature: "Builder setSplitSettlementInfo(SplitSettlementInfo splitSettlementInfo)"
+    description: "Set split settlement config. MANDATORY for NATIVE_MF."
+    compile_success_weight: 1.0
+
+  - java_class: SplitSettlementInfo
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setSplitMethod
+    signature: "SplitSettlementInfo setSplitMethod(String method)"
+    description: "Set split method: 'AMOUNT' (fixed value) or 'PERCENTAGE'. Chain with setSplitInfo()."
+    compile_success_weight: 1.0
+
+  - java_class: SplitInfo
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setMid
+    signature: "SplitInfo setMid(String mid)"
+    description: "Set child MID for split. Use mutualFundMerchant.getId() (ONLINE_SETTLEMENT)."
+    compile_success_weight: 1.0
+
+  - java_class: Amount
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setValue
+    signature: "Amount setValue(String value)"
+    description: "Set fixed amount for AMOUNT split. For PERCENTAGE split: setValue(''). Chain with setPercentage()."
+    compile_success_weight: 1.0
+
+  - java_class: Peons
+    package: com.paytm.utils.merchant
+    method_name: getAt
+    signature: "Peon getAt(String orderId)"
+    description: "Get Peon (webhook notification record) for an order. Validate keys, mId, payMode, status."
+    compile_success_weight: 1.0
+
+  - java_class: TxnStatus
+    package: com.paytm.api
+    method_name: validateSplitSettlementInfo
+    signature: "TxnStatus validateSplitSettlementInfo(String splitMethod)"
+    description: "Assert splitSettlementInfo.splitMethod in TxnStatus response. 'AMOUNT' or 'PERCENTAGE'."
+    compile_success_weight: 1.0

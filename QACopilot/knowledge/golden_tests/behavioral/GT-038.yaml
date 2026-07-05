@@ -1,0 +1,49 @@
+golden_id: GT-038
+rank: 38
+class: scripts.RefundAsync
+method: successfulPGOnlyCCRefund_async
+domain: Smoke
+scenario_type: refund
+lifecycle_steps:
+- Validate refund is permitted for PGOnly_PG2_Refund merchant by verifying checksum
+  eligibility via PGPHelpers
+- Build a PGOnly order with PGOnly_PG2_Refund merchant and theme, then create it via
+  checkoutPage
+- Complete payment using Credit Card (CC) mode through the CashierPage
+- Wait for ResponsePage to load and assert all transaction success fields including
+  gateway, bank, checksum, and response parameters
+- Retrieve and validate transaction status via PGPHelpers.getTxnStatus asserting a
+  success response
+- Initiate an async refund for the completed transaction via PGPHelpers.initiateAsyncRefund
+mandatory_assertions:
+- BankTxnId is NON_EMPTY
+- Currency equals INR
+- MID matches orderDTO MID
+- OrderId matches orderDTO ORDER_ID
+- PaymentMode equals CC
+- RespCode equals 01
+- RespMsg equals Txn Success
+- Status equals TXN_SUCCESS
+- TxnAmount matches order amount formatted to two decimal places
+- TxnDate matches current date
+- TxnId is NON_EMPTY
+- GatewayName equals HDFC
+- BankName equals HDFC
+- CheckSum is valid for PGOnly_PG2_Refund merchant key
+- ResponsePageParameters are all present
+- TxnStatus API returns a success response
+api_classes_used:
+- OrderFactory.PGOnly
+- OrderDTO
+- TxnStatus
+- PGPHelpers
+- CashierPageFactory
+- CommonHelpers
+providers:
+- HDFC
+merchant_type: PGOnly_PG2_Refund
+key_insight: The test gates the async refund initiation behind a full end-to-end CC
+  payment success validation — including checksum pre-check, gateway-level HDFC assertion,
+  and a TxnStatus API confirmation — ensuring the refund is only attempted on a verifiably
+  settled transaction.
+extracted_on: 2026-06-06

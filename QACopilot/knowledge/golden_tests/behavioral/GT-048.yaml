@@ -1,0 +1,37 @@
+golden_id: GT-048
+rank: 48
+class: scripts.SimplifiedUnifiedOffers.SimplifiedUnifiedOffersTest
+method: TestE2ESuccessResponseWhenPartialSubventionAndBoAmountprovided
+domain: Promo/Deals
+scenario_type: positive
+lifecycle_steps:
+- Build PromoDetails with promo code NETBANKINGSUBV, partial subvention flags all
+  true, and BO amount 500
+- Build SubventionDetails with subvention enabled, amount 500, and merchant subvention
+  ID 2141488
+- Construct InitTxnDTO for SIMPLIFIED_OFFERS merchant with txnAmount=1100, fixed CustId,
+  and combined SimplifiedUnifiedOffers payload
+- Call NativeHelpers.Validate_InitTxn to obtain a valid txnToken
+- Build a Native EMI order via OrderFactory with HDFC 3-month plan and create the
+  order via CheckoutPage
+- Wait for ResponsePage to load and assert transaction status is SUCCESS via TxnStatus
+mandatory_assertions:
+- Transaction status equals SUCCESS (TxnStatus assertion)
+- Response page loads successfully after EMI checkout with partial subvention and
+  BO amount
+api_classes_used:
+- InitTxnDTO
+- OrderFactory
+- TxnStatus
+- NativeHelpers
+- SimplifiedUnifiedOffers
+- CheckoutPage
+- ResponsePage
+providers:
+- HDFC
+merchant_type: SIMPLIFIED_OFFERS
+key_insight: The test validates that simultaneously applying a partial subvention
+  (merchant-funded 500 of 1100 total) alongside a bank offer (BO) amount does not
+  break the EMI checkout flow — a dual-discount combination that is a common misconfiguration
+  failure point.
+extracted_on: 2026-06-06

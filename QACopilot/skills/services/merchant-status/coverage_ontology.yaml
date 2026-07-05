@@ -1,0 +1,47 @@
+# Coverage Ontology — merchant-status (GetPaymentStatus)
+#
+# Semantic test coverage dimensions.
+
+version: "1.0"
+service: merchant-status
+
+dimensions:
+  flow_type:
+    values:
+      happy_path:      { priority: P0, note: "TXN_SUCCESS order ka status query" }
+      failure_path:    { priority: P1, note: "TXN_FAILURE order ka status" }
+      non_existent:    { priority: P1, note: "Random orderId — resultStatus=F" }
+      pending_state:   { priority: P2, note: "PENDING order pe query (race condition test)" }
+      settled_order:   { priority: P1, note: "Settlement fields validate karo" }
+
+  payment_mode:
+    values:
+      CC:     { priority: P0 }
+      NB:     { priority: P0 }
+      UPI:    { priority: P0 }
+      WALLET: { priority: P1 }
+      EMI:    { priority: P1 }
+
+  api_version:
+    values:
+      V1_GetPaymentStatus:  { priority: P0 }
+      V2_OrderStatusV2:     { priority: P0, note: "JWT auth + custId in response" }
+
+  feature_flag:
+    values:
+      cust_id_flag_on:  { priority: P0, note: "addCustIdInV2OrderStatusResponse = 1" }
+      cust_id_flag_off: { priority: P1, note: "custId absent when flag OFF" }
+
+coverage_rules:
+
+  - name: "GetPaymentStatus minimum coverage"
+    minimum_required:
+      - "ms:V1:CC:happy_path"
+      - "ms:V1:non_existent:resultStatus_F"
+    note: "Dono happy aur non-existent ZAROOR chahiye — sirf success case insufficient"
+
+  - name: "OrderStatusV2 minimum coverage"
+    trigger: "V2 ya custId mention ho"
+    minimum_required:
+      - "ms:V2:cust_id_flag_on:custId_present"
+      - "ms:V2:cust_id_flag_off:skip_or_absent"

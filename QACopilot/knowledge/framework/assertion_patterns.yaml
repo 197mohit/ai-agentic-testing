@@ -1,0 +1,82 @@
+_meta:
+  description: Standard assertion patterns used in pgp_automation
+  note: Use these patterns — do not invent new assertion styles
+patterns:
+  txn_status_success:
+    description: Assert transaction was successful via TxnStatus API
+    when: After payment initiation + optional poll
+    pattern:
+    - TxnStatus txnStatus = PGPHelpers.getTxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+    - txnStatus.validateTxnId(ValidationType.NON_EMPTY)
+    - '        .validateSuccessResponse()'
+    - '        .AssertAll();'
+    note: AssertAll() — capital A. Chain validate* before AssertAll.
+    priority: P0
+  txn_status_poll_until_not_pending:
+    description: Poll TxnStatus until transaction leaves PENDING state
+    when: UPI, NB, and async payment flows where result is not immediate
+    pattern:
+    - TxnStatus txnStatus = PGPHelpers.getTxnStatus(mid, orderId);
+    - txnStatus.executeUntilNotPending()
+    - '         .validateSuccessResponse()'
+    - '         .AssertAll();'
+    note: Use executeUntilNotPending() — never assert on a single execute() for async flows
+    priority: P0
+  response_page_validation:
+    description: Assert payment response page fields after UI payment
+    when: After cashierPage.payBy() completes
+    pattern:
+    - ResponsePage responsePage = new ResponsePage();
+    - responsePage.waitUntilLoads()
+    - '            .validateStatus("TXN_SUCCESS")'
+    - '            .validateTxnId(ValidationType.NON_EMPTY)'
+    - '            .validateMid(orderDTO.getMID())'
+    - '            .validateOrderId(orderDTO.getORDER_ID())'
+    - '            .validateCheckSum(MerchantType.PGOnly.getKey())'
+    - '            .validateResponsePageParameters()'
+    - '            .assertAll();'
+    priority: P0
+  soft_assertions:
+    description: Multiple assertions that all run before reporting failures
+    when: Validating multiple fields on same response object
+    pattern:
+    - SoftAssertions softly = new SoftAssertions();
+    - softly.assertThat(response.jsonPath().getString("STATUS"))
+    - '      .as("STATUS mismatch")'
+    - '      .isEqualTo("TXN_SUCCESS");'
+    - softly.assertThat(response.jsonPath().getString("TXNID"))
+    - '      .as("TXNID must be non-empty")'
+    - '      .isNotEmpty();'
+    - softly.assertAll();
+    note: 'Import: import org.assertj.core.api.SoftAssertions; — NOT org.testng.asserts.SoftAssert'
+    priority: P1
+  refund_validation:
+    description: 'Full refund flow: initiate + poll status'
+    when: After successful payment, testing refund scenario
+    pattern:
+    - '// Step 1: initiate refund'
+    - PGPHelpers.initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, "");
+    - '// Step 2: poll refund status'
+    - PGPHelpers.getRefundStatus(mid, merchantKey, orderId, true)
+    - '          .validateSuccessRefund()'
+    - '          .assertAll();'
+    note: Never assert refund success from initiateRefundRequest() response alone — always poll getRefundStatus()
+    priority: P0
+  assertj_single:
+    description: Single field hard assertion using AssertJ
+    when: One-off assertion on a specific field
+    pattern:
+    - Assertions.assertThat(response.jsonPath().getString("STATUS"))
+    - '          .as("STATUS should be TXN_SUCCESS")'
+    - '          .isEqualTo("TXN_SUCCESS");'
+    note: 'Import: import org.assertj.core.api.Assertions;'
+    priority: P1
+  status_code_check:
+    description: HTTP status code assertion on API response
+    when: After executeAndReturn() or execute()
+    pattern:
+    - Assertions.assertThat(response.getStatusCode()).isEqualTo(200);
+    - '// For callbacks that may return 200/302/500:'
+    - Assertions.assertThat(response.getStatusCode()).isIn(200, 302, 500);
+    note: Bank callback endpoints often return 302 or 500 on success — use isIn() not strict 200
+    priority: P1

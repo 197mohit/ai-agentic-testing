@@ -1,0 +1,173 @@
+# Pending State Rules — Card Acquiring Domain
+#
+# PENDING state ka complete semantics — kya create karta hai, kya resolve karta hai.
+# Yeh PG ka safety net hai jab certainty nahi hoti.
+#
+# Golden rule: PENDING safe hai. SUCCESS/FAILURE bina S2S ke dangerous hai.
+#
+# Runtime usage:
+#   QAPlanAgent: pending creation + resolution scenarios derive karne ke liye
+#   TestImplAgent: "when should state be PENDING" assertion ke liye
+#
+# Retrieval keys: pending, pending state, resolve pending, status query, pending resolution
+
+domain: card_acquiring
+artifact: pending_state_rules
+version: "1.0"
+retrieval_keys:
+  - pending
+  - pending state
+  - PENDING
+  - resolve pending
+  - status query resolve
+  - pending resolution
+  - park as pending
+  - pending txn
+  - pending refund
+
+# ─────────────────────────────────────────────────────────────
+# Definition
+# ─────────────────────────────────────────────────────────────
+
+definition: >
+  PENDING state tab assign hota hai jab PG conclusively SUCCESS ya FAILURE decide
+  nahi kar sakta. Yeh default safe state hai.
+  Pending transactions recon aur Status Query se eventually resolve hoti hain.
+
+golden_rule: >
+  Doubt ho to PENDING. Kabhi bhi S2S verification ke bina SUCCESS mark nahi karna.
+  Galat SUCCESS = fraud/revenue leakage.
+  Galat FAILURE = customer dispute (user ka paisa gaya par PG bolta hai fail).
+
+# ─────────────────────────────────────────────────────────────
+# PENDING triggers — forward transactions
+# ─────────────────────────────────────────────────────────────
+
+pending_triggers_forward:
+
+  - trigger: s2s_esn_mismatch
+    description: "S2S response mein ESN != PG sent ESN"
+    why_pending: "Transaction ka ownership unverified"
+
+  - trigger: s2s_amount_mismatch
+    description: "S2S response amount != order amount (on success code)"
+    why_pending: "Amount unverified — tamper possible"
+
+  - trigger: s2s_timeout
+    description: "S2S verification call timeout"
+    why_pending: "Bank status unknown"
+
+  - trigger: s2s_exception
+    description: "S2S call throws exception"
+    why_pending: "Bank status unknown"
+
+  - trigger: auth_call_timeout
+    description: "Authorization API call timeout"
+    why_pending: "Bank may have processed — cannot assume not processed"
+
+  - trigger: auth_call_exception
+    description: "Auth call throws exception"
+    why_pending: "Same as timeout — bank may have processed"
+
+  - trigger: status_query_timeout
+    description: "Status Query API call timeout"
+    why_pending: "Still don't know — try again later"
+
+  - trigger: status_query_exception
+    description: "Status Query throws exception"
+    why_pending: "Still unknown"
+
+  - trigger: unknown_bank_response_code
+    description: "Bank returns code not in error code mapping"
+    why_pending: "Cannot classify without mapping"
+
+# ─────────────────────────────────────────────────────────────
+# PENDING triggers — refund transactions
+# ─────────────────────────────────────────────────────────────
+
+pending_triggers_refund:
+
+  - trigger: refund_non_success_response
+    description: "Bank returns any response other than explicit Success"
+    why_pending: "Refund may or may not have processed"
+
+  - trigger: refund_s2s_esn_mismatch
+    description: "Refund S2S ESN != expected"
+    why_pending: "Transaction ownership unverified"
+
+  - trigger: refund_s2s_amount_mismatch
+    description: "Refund S2S amount != refund request amount"
+    why_pending: "Amount unverified"
+
+  - trigger: refund_call_timeout
+    description: "Refund API call timeout"
+    why_pending: "Bank may have processed the refund"
+
+  - trigger: refund_call_exception
+    description: "Refund call throws exception"
+    why_pending: "Bank may have processed the refund"
+
+# ─────────────────────────────────────────────────────────────
+# NOT a PENDING trigger — special case
+# ─────────────────────────────────────────────────────────────
+
+not_pending_triggers:
+
+  - trigger: bank_form_timeout
+    actual_state: FAILED
+    why_failed: >
+      Bank ka page load nahi hua — txn initiate hua hi nahi.
+      Bank ne kuch process nahi kiya — FAILED safe hai.
+    common_mistake: "Bank Form timeout ko auth timeout ki tarah PENDING treat karna"
+
+# ─────────────────────────────────────────────────────────────
+# Resolution paths
+# ─────────────────────────────────────────────────────────────
+
+resolution:
+
+  active_resolution:
+    method: Status Query API
+    description: "PG bank se txn ka current state actively poochha hai"
+    idempotent: true
+    safe_to_retry: true
+    timeout_handling: "Status Query timeout → remain PENDING, retry baad mein"
+
+  batch_resolution:
+    method: Reconciliation
+    description: "T+1 ya rapid recon bank MIS se match karke resolve karta hai"
+    rapid_recon: "Minutes mein — go-live se pehle setup karo"
+    batch_recon: "T+1 — fallback"
+
+  manual_resolution:
+    method: Operations investigation
+    description: "Automated resolution fail hone par manual intervention"
+    triggers: [long_pending_txns, recon_breaks, bank_dispute]
+
+# ─────────────────────────────────────────────────────────────
+# Test scenarios
+# ─────────────────────────────────────────────────────────────
+
+test_scenario_matrix:
+
+  pending_creation:
+    - S2S ESN mismatch → txn.state = PENDING
+    - S2S amount mismatch → txn.state = PENDING
+    - Auth timeout → txn.state = PENDING
+    - Auth exception → txn.state = PENDING
+    - Unknown bank code → txn.state = PENDING
+    - Refund timeout → refund.state = PENDING
+    - Refund non-success → refund.state = PENDING
+
+  pending_resolution:
+    - Pending txn + Status Query success → txn.state = SUCCESS
+    - Pending txn + Status Query failure → txn.state = FAILURE
+    - Pending txn + Status Query timeout → txn.state remains PENDING
+    - Pending txn + Recon confirms settlement → txn.state = SUCCESS
+
+  idempotency:
+    - Multiple Status Query calls on same pending txn → consistent state
+    - Recon run twice on resolved txn → no state change
+
+  special_case:
+    - Bank Form timeout → txn.state = FAILED (not PENDING)

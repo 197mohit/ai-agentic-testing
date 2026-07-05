@@ -1,0 +1,96 @@
+_meta:
+  description: Known compile traps in pgp_automation test generation
+  note: Check this list before assuming a symbol or pattern is valid
+traps:
+- id: CT-001
+  symptom: 'cannot find symbol: method assertAll()'
+  cause: TxnStatus uses AssertAll() with capital A, not assertAll()
+  wrong: txnStatus.assertAll()
+  correct: txnStatus.AssertAll()
+  priority: P0
+- id: CT-002
+  symptom: reference to Assertions is ambiguous
+  cause: Both org.assertj.core.api.Assertions and org.testng.Assert are on classpath
+  wrong: import org.testng.Assert;  then Assertions.assertThat(...)
+  correct: import org.assertj.core.api.Assertions;  // always explicit
+  priority: P0
+- id: CT-003
+  symptom: '@Optional parameter ignored — test always skips'
+  cause: '@Optional without @Parameters causes TestNG to ignore the parameter binding'
+  wrong: '@Optional("enhancedweb") String theme'
+  correct: '@Parameters({"theme"})  @Test...  public void test(@Optional("enhancedweb") String theme)'
+  priority: P0
+- id: CT-004
+  symptom: 'cannot find symbol: method build()'
+  cause: OrderFactory inner class used directly instead of via factory pattern
+  wrong: new OrderDTO().build()
+  correct: new OrderFactory.PGOnly(MerchantType.PGOnly, theme).build()
+  priority: P0
+- id: CT-005
+  symptom: 'incompatible types: String cannot be converted to MerchantType'
+  cause: Hardcoded MID string used where Constants.MerchantType is expected
+  wrong: new OrderFactory.PGOnly("MID123", theme).build()
+  correct: new OrderFactory.PGOnly(Constants.MerchantType.PGOnly, theme).build()
+  note: 'When you need the actual MID: MerchantType.PGOnly.getId()'
+  priority: P0
+- id: CT-006
+  symptom: SoftAssert vs SoftAssertions — wrong class used
+  cause: TestNG SoftAssert and AssertJ SoftAssertions both exist, different API
+  wrong: SoftAssert softly = new SoftAssert();  softly.assertEquals(...)
+  correct: SoftAssertions softly = new SoftAssertions();  softly.assertThat(...).isEqualTo(...);  softly.assertAll();
+  note: Prefer AssertJ SoftAssertions — more readable and consistent with rest of codebase
+  priority: P1
+- id: CT-007
+  symptom: 'cannot find symbol: method executeUntilNotPending()'
+  cause: Calling on new TxnStatus() without constructor params — wrong constructor
+  wrong: new TxnStatus().executeUntilNotPending()
+  correct: PGPHelpers.getTxnStatus(mid, orderId).executeUntilNotPending()
+  priority: P0
+- id: CT-008
+  symptom: NullPointerException at txnStatusResponse.getSTATUS()
+  cause: execute() not called before accessing txnStatusResponse
+  wrong: TxnStatus ts = new TxnStatus(mid, orderId); ts.validateSuccessResponse();
+  correct: TxnStatus ts = new TxnStatus(mid, orderId); ts.execute(); ts.validateSuccessResponse(); ts.AssertAll();
+  note: PGPHelpers.getTxnStatus() handles execute() internally — prefer that
+  priority: P0
+- id: CT-009
+  symptom: test method not found by TestNG / not executed
+  cause: Method name does not follow camelCase or has underscore prefix
+  wrong: public void test_successfulRefund()
+  correct: public void successfulRefund()
+  note: TestNG discovers methods by @Test annotation, but naming convention matters for reporting
+  priority: P1
+- id: CT-010
+  symptom: PGPException must be declared in throws clause
+  cause: Methods using MerchantManager or auth flows throw PGPException
+  wrong: public void myTest() { new OrderFactory.Hybrid(...) }
+  correct: public void myTest() throws PGPException { new OrderFactory.Hybrid(...) }
+  priority: P1
+- id: CT-011
+  symptom: cannot access Constants.MerchantType.getId()
+  cause: MerchantType enum values accessed via wrong method — getId() not always available
+  correct: 'Use MerchantType.PGOnly directly in OrderFactory. For MID string: check if getId() exists or use MerchantType.PGOnly.name()'
+  priority: P1
+- id: CT-012
+  symptom: DataProvider method not found
+  cause: '@DataProvider name must exactly match dataProvider= attribute in @Test'
+  wrong: '@DataProvider(name="themes")  +  @Test(dataProvider="theme")'
+  correct: '@DataProvider(name="theme")  +  @Test(dataProvider="theme")'
+  priority: P1
+- id: CT-013
+  symptom: static import conflict — multiple getChecksum() methods
+  cause: PGPUtil.getChecksum and PGPHelpers.getChecksum both exist
+  correct: Use PGPUtil.getChecksum(merchantKey, treemap) for checksum generation. Do not static import both.
+  priority: P1
+- id: CT-014
+  symptom: userManager.getForWrite() not found
+  cause: Wrong method name — resource manager uses acquire(Label) pattern
+  wrong: User user = userManager.getForWrite(Label.BASIC)
+  correct: User user = userManager.acquire(Label.BASIC)
+  note: getForWrite() appears in some old tests but is not the standard API
+  priority: P0
+- id: CT-015
+  symptom: Groovy JsonSlurper import compile error
+  cause: Groovy dependency not available in all build profiles
+  correct: Use Jackson ObjectMapper or RestAssured JsonPath instead of groovy.json.JsonSlurper for new tests
+  priority: P2

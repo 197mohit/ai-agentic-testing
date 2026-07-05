@@ -1,0 +1,63 @@
+# business_flows.yaml
+#
+# Business flows are cross-cutting payment features tested in pgp_automation.
+# They are NOT microservices — they have no independent repo or deployment.
+#
+# Each entry maps a Jira component (lower-kebab-case) to its skill and source.
+# The pipeline uses this when a Jira ticket's component matches a flow key.
+#
+# Fields:
+#   jira_component   : exact string from Jira component field
+#   skill_key        : directory name under skills/services/ for ES retrieval
+#   source_repo      : which service repo to clone/diff for test file changes
+#   local_path       : local pgp_automation path (test code lives here)
+#   base_branch      : branch to diff against
+#   description      : one-liner for human reference
+
+business_flows:
+
+  pcf:
+    jira_component: PCF
+    skill_key: pcf
+    source_repo: pgp_automation
+    local_path: ~/pg_automation/pgp_automation
+    base_branch: master
+    description: >
+      Payer Convenience Fee — cross-cutting fee layer across CC, DC, NB, UPI,
+      Wallet, EMI, Postpaid. Tests: scripts.Native.PCFNative, scripts.MDRPCF.*,
+      scripts.api.UPI.UpiPspProcessorTests (UPI PSP DQR PCF).
+      Suite XMLs: pcf.xml, mdrpcf.xml
+
+  mgv:
+    jira_component: MGV
+    skill_key: mgv
+    source_repo: pgp_automation
+    local_path: ~/pg_automation/pgp_automation
+    base_branch: master
+    description: >
+      Merchant Gift Voucher — voucher issuance, redemption, and balance validation.
+      Tests: scripts.MGV.*, scripts.api.MGV.*.
+
+  dcc:
+    jira_component: DCC
+    skill_key: dcc
+    source_repo: pgp_automation
+    local_path: ~/pg_automation/pgp_automation
+    base_branch: master
+    description: >
+      Dynamic Currency Conversion — international cards pay in home currency via
+      IICP (AliPay+) gateway. Tests: scripts.DccPg2, scripts.UI.DCCExpressUITests.
+      Log verification: pgproxy-notification.log (getLogsOnServer, not verifyLogsOnPod).
+
+  mcc:
+    jira_component: MCC
+    skill_key: mcc
+    source_repo: pgp_automation
+    local_path: ~/pg_automation/pgp_automation
+    base_branch: master
+    description: >
+      Multi Currency Conversion — merchant accepts foreign currency via FxEngine
+      (PYFX provider). Trigger: InitTxnDTO.Builder.setCurrency("USD").
+      Sub-variant: MCC_ADD_COLLECT (AddNPay UPI wallet, ADDNPAY_MCC_ADDMONEY merchant).
+      Tests: scripts.MultiCurrencyConversion, scripts.MCC_ADD_COLLECT, scripts.MCCADDNPAY.
+

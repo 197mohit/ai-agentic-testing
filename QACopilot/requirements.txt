@@ -1,0 +1,61 @@
+# QACopilot — Python dependencies
+# Full env (recommended):  cd QACopilot && pip install -r requirements.txt
+# Keep in sync with: platform/requirements.txt (same pins; platform file is for cd platform installs)
+
+# ── Kafka workers ─────────────────────────────────────────────────────────────
+confluent-kafka>=2.4.0     # Kafka producer/consumer (docker run -p 9092:9092 apache/kafka:3.7.0)
+filelock>=3.13.0           # MemoryWorker + pgp_git_client repo lock
+
+# ── Orchestrator ──────────────────────────────────────────────────────────────
+fastapi>=0.115.0           # REST API (python main.py serve)
+uvicorn[standard]>=0.30.0  # ASGI server for FastAPI
+pydantic>=2.0.0            # Request/response models
+
+# ── Core CLI ──────────────────────────────────────────────────────────────────
+typer>=0.12.0              # CLI framework (python main.py <command>)
+pyyaml>=6.0.1              # configs/*.yaml — services, integrations, llm, config_repos, business_flows
+requests>=2.32.0           # Jira REST API, Bitbucket PR client, config_repo_client PR creation
+
+# ── HTTP clients ──────────────────────────────────────────────────────────────
+httpx>=0.27.0              # Ollama provider + async HTTP
+
+# ── Environment / secrets ─────────────────────────────────────────────────────
+python-dotenv>=1.0.0       # Loads .env (JIRA_TOKEN, API keys, POLLER_ENV, PGP_AUTOMATION_ROOT)
+
+# ── LLM providers ─────────────────────────────────────────────────────────────
+# Install all (recommended) or only what you need:
+anthropic>=0.40.0          # Claude — ANTHROPIC_API_KEY
+openai>=2.0.0              # OpenAI — OPENAI_API_KEY
+google-genai>=1.0.0        # Gemini — GEMINI_API_KEY + --llm gemini
+# Ollama: no extra package — uses httpx above; run Ollama server locally
+#
+# Cursor Auto (cursor_first chain): optional Node bridge — not a Python package
+#   export CURSOR_API_KEY=...
+#   cd QACopilot && npm run install:cursor
+#   QACOPILOT_LLM_CHAIN=cursor_only    (default in configs/llm-routing.yaml)
+#   QACOPILOT_EXECUTION_MODE=ci        (uses claude_only, skips cursor_auto)
+
+# ── Retrieval layer (Phase 1) ─────────────────────────────────────────────────
+# All retrieval deps are optional — degrades gracefully without them.
+elasticsearch>=8.0.0,<8.14.0  # ES client — cap at 8.14 (8.14+ sends compatible-with=9 header)
+# sentence-transformers>=2.7.0  # optional dense embeddings (all-MiniLM-L6-v2, 384 dims)
+#                                # First install pulls torch (~500MB). Omit for TF-IDF fallback.
+sentence-transformers>=2.7.0
+transformers>=4.52,<5  # Jina code embedding model (trust_remote_code) breaks on transformers v5
+pip-system-certs>=4.0  # uses macOS/OS trust store for HF downloads — corporate proxy MITM cert lives there, not in certifi's bundled CAs
+tree-sitter>=0.22,<0.24       # Phase 2 — microservice Java AST chunking
+tree-sitter-java>=0.21        # Java grammar for tree-sitter
+
+# ── Standard library used (no install needed) ─────────────────────────────────
+# concurrent.futures  — LLM call timeout in DiffWorker
+# sqlite3             — orchestrator state DB (orchestrator/state.py)
+# threading           — worker threads, semaphores, run_logger.py (threading.local per-run log routing)
+# threading.local     — run_logger.py: per-run worker log file routing
+# contextlib          — run_logger.py: run_log_context() context manager
+# subprocess          — config_repo_client.py: git ops (checkout, branch, commit, push)
+# pathlib             — throughout: path resolution
+# re                  — config_pr_parser.py: Jira description section parsing
+# dataclasses         — config_pr_parser.py: PropertyChange dataclass
+# logging             — throughout + run_logger._RunFileHandler
+# json                — Kafka message serialization, artifact read/write
+# signal              — poller.py: SIGINT/SIGTERM graceful shutdown

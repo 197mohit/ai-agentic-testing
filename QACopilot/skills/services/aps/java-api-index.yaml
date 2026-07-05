@@ -1,0 +1,15 @@
+# java-api-index.yaml — aps (pg2_settlements_automation)
+
+helper_classes:
+  - com/paytm/core/reporting/Reporter.java
+
+shared_classes:
+  - com/paytm/core/merchantDTO/DTOMerchant.java
+
+api_classes: []
+dto_classes: []
+autumn_classes: []
+
+minimal:
+  helper_classes:
+    - com/paytm/core/reporting/Reporter.java

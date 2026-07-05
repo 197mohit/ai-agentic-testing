@@ -1,0 +1,1358 @@
+_meta:
+  description: Top candidates for Golden Test selection — requires human review
+  total_candidates: 50
+  max_score: 24
+  note: Human must approve before a test becomes a Golden Test
+  next_step: 'Run: python main.py knowledge review-tests'
+domain_distribution:
+  Promo/Deals: 6
+  EMI: 6
+  UPI: 6
+  Subscription: 3
+  General/PG2: 6
+  Refund: 6
+  General/Misc: 3
+  CheckoutJS/UI: 2
+  MerchantStatus: 2
+  SavedCard: 2
+  Redirectional: 1
+  Smoke: 4
+  Theia: 1
+  General: 1
+  Notification: 1
+candidates:
+- rank: 1
+  class: scripts.Native.FetchPromoCodeDetails
+  method: ValidateSuccessTxnUsingSpecificCashbackPromoInNewFlow
+  suite: promo.xml
+  domain: Promo/Deals
+  smoke: true
+  score: 19
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  - smoke suite
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 2
+  class: scripts.EMI
+  method: TXNFailureBajajFNRetryDisable
+  suite: emi.xml
+  domain: EMI
+  smoke: false
+  score: 19
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - failure scenario
+  - pending state handling
+  - assertAll present
+  - 'providers: AMEX,HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 3
+  class: scripts.EMI
+  method: BankFormFailureBajajFNRetryDisable
+  suite: emi.xml
+  domain: EMI
+  smoke: false
+  score: 19
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - failure scenario
+  - pending state handling
+  - assertAll present
+  - 'providers: AMEX,HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 4
+  class: scripts.api.UPI.UPItransactionPG2
+  method: validateMultipleObjectinAdditionalInfoMercUnqRefUpiIntentTxn
+  suite: upi.xml
+  domain: UPI
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 3
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: NPCI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  - refund initiation
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 5
+  class: scripts.Native.checkoutjs.CheckoutJsTests
+  method: ValidateSuccessTxnUsingCC
+  suite: emi.xml
+  domain: EMI
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 2
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - soft assertions
+  - assertAll present
+  - 'providers: AMEX,HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  - 'warn: possible hardcoded MID'
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 6
+  class: scripts.EMI
+  method: SuccessfulEBajajFNNONDBDABSOLUTEZERO
+  suite: emi.xml
+  domain: EMI
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: AMEX,HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 7
+  class: scripts.EMI
+  method: SuccessfulEBajajFNNONDBDPERCENTAGEZERO
+  suite: emi.xml
+  domain: EMI
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: AMEX,HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 8
+  class: scripts.EMI
+  method: SuccessfulEBajajFNNONDBDABSOLUTEZEROJS
+  suite: emi.xml
+  domain: EMI
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: AMEX,HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 9
+  class: scripts.Native.FetchPromoCodeDetails
+  method: ValidateSuccessTxnUsingAnyAvailablePromoInNewFlow
+  suite: promo.xml
+  domain: Promo/Deals
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 10
+  class: scripts.Native.FetchPromoCodeDetails
+  method: ValidateSuccessTxnUsingSpecificDiscountPromoInNewFlow
+  suite: promo.xml
+  domain: Promo/Deals
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 11
+  class: scripts.Native.FetchPromoCodeDetails
+  method: ValidateDiscountPromoIsAppliedToPromoAmountOnlyforApiFlow
+  suite: promo.xml
+  domain: Promo/Deals
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 12
+  class: scripts.Native.FetchPromoCodeDetails
+  method: ValidateCashbackPromoIsAppliedToPromoAmountOnlyforApiFlow
+  suite: promo.xml
+  domain: Promo/Deals
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 13
+  class: scripts.UpiQrFlow
+  method: TC01_PGP_48730ForNonSubsFlow
+  suite: subscription.xml
+  domain: Subscription
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 2
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  - 'warn: possible hardcoded MID'
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 14
+  class: scripts.Native.subscription.NativeProcessSubscription
+  method: TC02_PGP_48730ForSubsFlow
+  suite: subscription.xml
+  domain: Subscription
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 2
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  - 'warn: possible hardcoded MID'
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 15
+  class: scripts.Native.subscription.NativeProcessSubscription
+  method: TC03_PGP_48730ForSIPFlow
+  suite: subscription.xml
+  domain: Subscription
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 3
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 2
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC,ICICI'
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  - 'warn: possible hardcoded MID'
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 16
+  class: scripts.UPI.OnlineUpi.AxisUpiOnline.AxisUpiOnlineTransactionsTest
+  method: (all methods)
+  suite: upi.xml
+  domain: UPI
+  smoke: false
+  score: 18
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - 'providers: AXIS'
+  - provider field assertion
+  - callback/peon present
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 17
+  class: scripts.api.UPI.UPItransactionPG2
+  method: upiPushPG2FullAsyncRefund
+  suite: PG2.xml
+  domain: General/PG2
+  smoke: true
+  score: 17
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - provider field assertion
+  - ESN mapping
+  - refund initiation
+  - smoke suite
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 18
+  class: scripts.api.Wallet.PG2Wallet
+  method: validateWalletPG2FullAsyncRefund
+  suite: smokeSuitePG2.xml
+  domain: General/PG2
+  smoke: true
+  score: 17
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - provider field assertion
+  - ESN mapping
+  - refund initiation
+  - smoke suite
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 19
+  class: scripts.api.PostPaid.PG2PostPaid
+  method: validatePostPaidPG2FullAsyncRefund
+  suite: smokeSuitePG2.xml
+  domain: General/PG2
+  smoke: true
+  score: 17
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - provider field assertion
+  - ESN mapping
+  - refund initiation
+  - smoke suite
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 20
+  class: scripts.api.UpiPsp.UpiPspConsultFeeTest
+  method: validateUpiIntentUpiPspConsultformdrUpiSavings
+  suite: upi.xml
+  domain: UPI
+  smoke: true
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - smoke suite
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 21
+  class: scripts.api.PPBL.PPBLPG2
+  method: PPBLPG2FullAsyncRefund
+  suite: smokeSuitePG2.xml
+  domain: General/PG2
+  smoke: true
+  score: 17
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - provider field assertion
+  - ESN mapping
+  - refund initiation
+  - smoke suite
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 22
+  class: scripts.Instaproxy.InstaproxyValidation
+  method: validateOrderIdNotPresentinBankRequestICICINBAcquirerFlagOn
+  suite: refund.xml
+  domain: Refund
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: ICICI'
+  - provider field assertion
+  - ESN mapping
+  - refund initiation
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 23
+  class: scripts.Instaproxy.InstaproxyValidation
+  method: validateOrderIdNotPresentinBankRequestHDFCNBAcquirerFlagOn
+  suite: refund.xml
+  domain: Refund
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - ESN mapping
+  - refund initiation
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 24
+  class: scripts.Native.NativePTCWithAdditionalInfo
+  method: additionalInfoIsSentInPTCFormPostInPayAndFF4JIsOff
+  suite: MiscSuitePg2.xml
+  domain: General/Misc
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - ESN mapping
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 25
+  class: scripts.api.UPI.UPItransactionPG2
+  method: validateFullTrafficCOThenPayUPIPUshOrderModifyTxnPG2MID
+  suite: PG2.xml
+  domain: General/PG2
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 26
+  class: scripts.api.UPI.UPItransactionPG2
+  method: validateFullTrafficCOPUPIPUshOrderModifyTxnPG2MID
+  suite: PG2.xml
+  domain: General/PG2
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 27
+  class: scripts.api.UPI.UPItransactionPG2
+  method: PGP_49001_TC01
+  suite: checkoutjs_revamp.xml
+  domain: CheckoutJS/UI
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - refund initiation
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 28
+  class: scripts.merchantStatus.MerchantStatusTests
+  method: verifyThatRemitterBankNameDetailsIsShowngetTxnStatus
+  suite: merchantstatus.xml
+  domain: MerchantStatus
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 29
+  class: scripts.RefundTest.RefundValidation
+  method: ValidateasyncRefundUPIIntentRedirectedThenUPIIntentSuccessInSecondpayleg
+  suite: refund.xml
+  domain: Refund
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - refund initiation
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 30
+  class: scripts.RefundTest.RefundValidation
+  method: ValidateasyncRefundCCFailedThenUPIIntentSuccessInSecondpayleg
+  suite: refund.xml
+  domain: Refund
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - refund initiation
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 31
+  class: scripts.coft.theia.IssuerTokenizationOnGuestCheckout
+  method: (all methods)
+  suite: savedcard.xml
+  domain: SavedCard
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - soft assertions
+  - assertAll present
+  - 'providers: HDFC,ICICI'
+  - ESN mapping
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 32
+  class: scripts.api.UPI.UpiCreditCard
+  method: validateTheiaUPIIntentforVOUCHER
+  suite: upi.xml
+  domain: UPI
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 33
+  class: scripts.api.UPI.UpiPPIWallet
+  method: validateUpiPpiWalletCollectTxn
+  suite: upi.xml
+  domain: UPI
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 34
+  class: scripts.api.UPI.UpiPPIWallet
+  method: validateUpiPpiWalletUpiCCCollectTxn
+  suite: upi.xml
+  domain: UPI
+  smoke: false
+  score: 17
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 3
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  - ESN mapping
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 35
+  class: scripts.PGOnly
+  method: validateSucessfullPCFTransactionviaICICINB
+  suite: redirectional.xml
+  domain: Redirectional
+  smoke: true
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 0
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - soft assertions
+  - assertAll present
+  - 'providers: ICICI'
+  - provider field assertion
+  - smoke suite
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 36
+  class: scripts.Native.checkoutjs.UISanityCheckoutJS
+  method: validatePCFforNB
+  suite: checkoutjs_revamp.xml
+  domain: CheckoutJS/UI
+  smoke: true
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 0
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - soft assertions
+  - assertAll present
+  - 'providers: ICICI'
+  - provider field assertion
+  - smoke suite
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 37
+  class: scripts.WalletOnly
+  method: PGP_158_successfulWalletOnlyTxn
+  suite: smokewritecases.xml
+  domain: Smoke
+  smoke: true
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - provider field assertion
+  - ESN mapping
+  - smoke suite
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 38
+  class: scripts.RefundAsync
+  method: successfulPGOnlyCCRefund_async
+  suite: smoketest.xml
+  domain: Smoke
+  smoke: true
+  score: 16
+  breakdown:
+    business_depth: 2
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 0
+    refund_coverage: 2
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - refund initiation
+  - refund status poll
+  - smoke suite
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 39
+  class: scripts.Refund
+  method: successfulPGOnlyCCRefund
+  suite: smoketest.xml
+  domain: Smoke
+  smoke: true
+  score: 16
+  breakdown:
+    business_depth: 2
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 0
+    refund_coverage: 2
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - refund initiation
+  - refund status poll
+  - smoke suite
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 40
+  class: scripts.Seamless
+  method: PGP_293_successfulSeamlessNB
+  suite: theia1.xml
+  domain: Theia
+  smoke: true
+  score: 16
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 0
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - 'providers: ICICI'
+  - provider field assertion
+  - smoke suite
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 41
+  class: scripts.HDFCUPICollect
+  method: verifyNormalUPINative
+  suite: smoketest.xml
+  domain: Smoke
+  smoke: true
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 2
+    location_bonus: 3
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  - 'warn: no MerchantType enum'
+  - smoke suite
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 42
+  class: scripts.Native.ProcessTransactionTests
+  method: verifyUpdateTxnApiTxnAmountIncreased
+  suite: MiscSuitePg2.xml
+  domain: General/Misc
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 0
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - callback/peon present
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 43
+  class: scripts.Native.ProcessTransactionTests
+  method: verifyUpdateTxnApiTxnAmountDecreased
+  suite: MiscSuitePg2.xml
+  domain: General/Misc
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 4
+    assertion_quality: 5
+    provider_coverage: 0
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - callback/peon present
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 44
+  class: scripts.Instaproxy.InstaproxyValidation
+  method: validateOrderIdNotPresentinBankRequestCardHDFCAcquirerFlagOff
+  suite: refund.xml
+  domain: Refund
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: HDFC'
+  - ESN mapping
+  - refund initiation
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 45
+  class: scripts.Instaproxy.InstaproxyValidation
+  method: validateOrderIdNotPresentinBankRequestDebitCardHDFCAcquirerFlagOff
+  suite: refund.xml
+  domain: Refund
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 1
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: HDFC'
+  - ESN mapping
+  - refund initiation
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 46
+  class: scripts.GuestCheckout.GuestCheckoutNative
+  method: verifySuccessTxnforValidateHavingAmexAndPTCHavinCOFTOfSameCard
+  suite: savedcard.xml
+  domain: SavedCard
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 2
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - 'providers: AMEX,HDFC,ICICI'
+  - ESN mapping
+  - 'warn: possible hardcoded MID'
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 47
+  class: scripts.UPI.OnlineUpi.PayerAndPayeeVpaInMSResponse
+  method: (all methods)
+  suite: PGP-57943.xml
+  domain: General
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 5
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - API test (stable)
+  - soft assertions
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  review_status: pending
+  reviewer_notes: ''
+  approved: false
+- rank: 48
+  class: scripts.SimplifiedUnifiedOffers.SimplifiedUnifiedOffersTest
+  method: TestE2ESuccessResponseWhenPartialSubventionAndBoAmountprovided
+  suite: promo.xml
+  domain: Promo/Deals
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 49
+  class: scripts.merchantStatus.MerchantStatusTests
+  method: validateBinNumberforgetTxnStatusApiwithUPIIntentforUpiCreditCard
+  suite: merchantstatus.xml
+  domain: MerchantStatus
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 4
+    assertion_quality: 4
+    provider_coverage: 1
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - API test (stable)
+  - assertAll present
+  - provider field assertion
+  - callback/peon present
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 50
+  class: scripts.Native.NativePeon
+  method: S2SDataForDLFMerchant_NQH_CC
+  suite: notification.xml
+  domain: Notification
+  smoke: false
+  score: 16
+  breakdown:
+    business_depth: 3
+    assertion_quality: 4
+    provider_coverage: 2
+    callback_validation: 2
+    refund_coverage: 0
+    maintainability: 3
+    location_bonus: 2
+  notes:
+  - multi-step lifecycle
+  - pending state handling
+  - assertAll present
+  - 'providers: HDFC'
+  - provider field assertion
+  - callback/peon present
+  review_status: approved
+  reviewer_notes: ''
+  approved: true
+- rank: 51
+  class: scripts.Instaproxy.BankResponseServiceCoverageTest
+  method: testPPSLDirectResponse_CC
+  suite: instaproxy.xml
+  domain: callback_semantics
+  smoke: false
+  score: 0
+  manually_added: true
+  breakdown:
+    business_depth: 0
+    assertion_quality: 0
+    provider_coverage: 0
+    callback_validation: 0
+    refund_coverage: 0
+    maintainability: 0
+    location_bonus: 0
+  notes:
+  - manually added — scorer missed due to shallow HTTP assertion style
+  - explicit ESN=ORDERID in callback params (CB-INV-001)
+  - explicit UDF_1=orderId (CB-INV-002)
+  - isIn(200, 302, 500) assertion pattern (CB-INV-003)
+  - in Passed_Suites/instaproxy.xml
+  review_status: approved
+  reviewer_notes: 'Manually added — architecturally critical for S2S callback ESN
+    contract. Covers CB-INV-001, CB-INV-002, CB-INV-003.'
+  approved: true

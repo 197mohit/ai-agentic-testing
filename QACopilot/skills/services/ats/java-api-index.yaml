@@ -1,0 +1,25 @@
+# java-api-index.yaml — ats (aoa-automation-qa)
+# Paths relative to aoa-automation-qa/src/main/java
+
+helper_classes:
+  - com/paytm/apirequestbuilders/emi/OrderCheckoutHelper.java
+  - com/paytm/apirequestbuilders/emi/ATSPostCheckoutHelper.java
+  - com/paytm/apirequestbuilders/emi/EmiPhase2Helper.java
+  - com/paytm/apirequestbuilders/emi/CommonHelper.java
+  - com/paytm/apirequestbuilders/AtsV2OrderQuery.java
+  - com/paytm/helpers/AffordabilityHelper.java
+  - com/paytm/constants/emi/Constants.java
+
+api_classes: []
+
+dto_classes: []
+
+shared_classes:
+  - com/paytm/database/emi/MySqlDbConnection.java
+
+autumn_classes: []
+
+minimal:
+  helper_classes:
+    - com/paytm/apirequestbuilders/emi/OrderCheckoutHelper.java
+    - com/paytm/constants/emi/Constants.java

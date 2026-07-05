@@ -1,0 +1,64 @@
+# Service → Bitbucket repo mapping. All clones live under git.checkout_root (see integrations.yaml).
+# Keys use kebab-case; local_path must be outside QACopilot (e.g. under ~/pgRepos).
+
+services:
+
+  merchant-status:
+    workspace: paytmteam
+    repo_slug: merchant_status
+    clone_url: https://bitbucket.org/ppslteam/merchant_status.git
+    local_path: ~/pgRepos/merchant_status
+    base_branch: RT1_Mar_2026
+    jira_component: Merchant Status
+    skill_key: merchant-status
+
+  refund-service:
+    workspace: paytmteam
+    repo_slug: refund-service
+    clone_url: https://bitbucket.org/ppslteam/refund_service.git
+    local_path: ~/pgRepos/refund-service
+    base_branch: RT1_Mar_2026
+    jira_component: Refund Service
+    skill_key: refund-service
+
+  insta:
+    workspace: paytmteam
+    repo_slug: instaproxy
+    clone_url: https://bitbucket.org/ppslteam/instaproxy.git
+    local_path: ~/pgRepos/instaproxy
+    base_branch: release
+    jira_component: Insta
+    skill_key: insta
+ # Example — adjust paths for your machine or use env PGP_AUTOMATION_ROOT instead of monorepo layout
+  theia:
+    workspace: paytmteam
+    repo_slug: theia
+    clone_url: https://bitbucket.org/ppslteam/theia.git
+    local_path: ~/pgRepos/theia
+    base_branch: RT1_Mar_2026
+    jira_component: Theia
+    skill_key: theia
+
+  ui:
+    workspace: ppslteam
+    repo_slug: UI
+    clone_url: git@bitbucket.org:ppslteam/checkoutjs.git
+    local_path: ~/pgRepos/checkoutjs
+    base_branch: revamp_UI
+    jira_component: UI
+    skill_key: UI
+    # JenkinsMCP services.json key — "ui" would fuzzy-match "merchant-pgpui" via JenkinsMCP's
+    # substring matcher, so we override it to the exact key for the CheckoutJS deploy job.
+    jenkinsmcp_service: checkoutjs
+
+  upi-psp-processor:
+    workspace: paytmteam
+    repo_slug: instaproxy
+    clone_url: https://bitbucket.org/ppslteam/instaproxy.git
+    local_path: ~/pgRepos/instaproxy
+    base_branch: release
+    # UPI PSP Processor is the UPI acquiring module inside instaproxy.
+    # Tests live in pgp_automation under scripts.api.UpiPsp.* and scripts.api.UPI.UpiPspProcessorTests.
+    # Suite XMLs: testsuite/Passed_Suites/upi.xml, upi_offline.xml
+    jira_component: UPI PSP Processor
+    skill_key: upi-psp-processor

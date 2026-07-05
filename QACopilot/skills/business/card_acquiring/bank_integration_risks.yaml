@@ -1,0 +1,425 @@
+# Bank Integration Risks — Card Acquiring Domain
+#
+# Per-bank semantic index. Jira/PR mein bank name dekho → is file se risks load karo.
+# Full KT document dobara padne ki zaroorat nahi.
+#
+# Har bank section mein:
+#   - gateway codes
+#   - retrieval_keys (bank name, gateway codes, switch names)
+#   - risks (specific defect risks)
+#   - test_focus (what to prioritize)
+#   - special_routing (non-obvious routing rules)
+#   - data_gaps (incomplete info — test likhne se pehle verify karo)
+#
+# Runtime usage:
+#   ContextTestAgent: Jira entity extraction ke baad bank section load kare
+#   QAPlanAgent: bank-specific risks ko test scenarios mein convert kare
+#   TestImplAgent: special routing guards implement karne ke liye
+
+domain: card_acquiring
+artifact: bank_integration_risks
+version: "1.0"
+
+# SCOPING NOTE:
+# Yeh file SIRF card acquiring domain ke liye hai.
+# NB / UPI / Wallet / QC Jiras ke liye yeh file LOAD NAHI HONI CHAHIYE.
+# retrieval_keys mein bare bank names (ICICI, HDFC) nahi hain —
+# woh NB/QC/instaproxy Jiras mein bhi aate hain aur wrong layer load karenge.
+# Sirf card-specific routing identifiers use karo.
+
+domain_scope: card_only   # NB / UPI / instaproxy Jiras pe load mat karo
+
+retrieval_keys:
+  # Gateway codes — card routing identifiers only
+  - AXIA
+  - AXIN
+  - AXWD
+  - AXWB
+  - IAXI
+  - BOBFSS
+  - BOBNR
+  - IBOB
+  - HDFCADV
+  - HDFCPAY
+  - HDFI
+  - IHDF
+  - ICCY
+  - ICIA
+  - ICICIDIRECT
+  - ICICIPAY
+  - IICT
+  - IMSO
+  - ISBI
+  - IICT
+  - IMEX
+  - IRBH
+  - RBHT
+  - SBIFSS
+  - KSBI
+  - NKMB
+  - ICIS
+  # Card-specific terms
+  - card acquiring
+  - acquirer gateway
+  - acquiring bank
+  - gateway code
+  - switch family
+  - Cybersource
+  - MPGS
+  - Wibmo
+  - Hitachi acquirer
+  - FSS acquirer
+  - institution code
+  - inst code
+
+# ─────────────────────────────────────────────────────────────
+# ICICI
+# ─────────────────────────────────────────────────────────────
+
+ICICI:
+  gateway_count: 8
+  gateways: [ICIS, ICCY, ICIA, ICICIDIRECT, ICICIPAY, IICT, IMSO, ISBI]
+  retrieval_keys: [ICICI, Fiserv, ICCY, ICIA, ICICIDIRECT, ICICIPAY, IICT, IMSO, ISBI, IICT]
+
+  risks:
+
+    - id: ICICI-R01
+      severity: CRITICAL
+      risk: "ICIS gateway row INCOMPLETE in inventory"
+      detail: >
+        Inst Code, schemes, paymode — sab missing hain ICIS ke liye.
+        Source spreadsheet mein blank tha.
+      action: "Verify aur complete karo. Tab tak ICIS ko routing ya merchant commitment mein use FORBIDDEN hai."
+      test_guard: "ICIS gateway pe koi bhi txn route nahi hona chahiye"
+
+    - id: ICICI-R02
+      severity: HIGH
+      risk: "RuPay NOT LIVE on ANY ICICI gateway"
+      detail: "Saare 8 ICICI gateways pe RuPay live nahi hai"
+      action: "RuPay activation as separate workstream plan karo"
+      test_guard: "RuPay card kisi bhi ICICI gateway pe route nahi hona chahiye"
+
+    - id: ICICI-R03
+      severity: HIGH
+      risk: "Pre-Auth only on ICCY and ICIA"
+      detail: "ICICIDIRECT, ICICIPAY, IICT, IMSO, ISBI — Pre-Auth unsupported"
+      test_guard: "Pre-Auth txn sirf ICCY ya ICIA tak route ho, baaki ICICI gateways pe nahi"
+
+    - id: ICICI-R04
+      severity: HIGH
+      risk: "ISBI is EMI-only for SBI cards via ICICI"
+      detail: "Non-EMI ya non-SBI card ISBI tak nahi pahunchna chahiye"
+      test_guard: "Regular txn ISBI tak route na ho"
+
+    - id: ICICI-R05
+      severity: MEDIUM
+      risk: "IMSO aur ICICIPAY effectively same inhouse path"
+      detail: "Duplication intent verify karo before routing changes"
+
+    - id: ICICI-R06
+      severity: HIGH
+      risk: "IICT is international leg — no PreAuth, no CVV-less"
+      test_guard: "International txn ke liye IICT use karo, domestic ke liye nahi"
+
+  special_routing:
+    ISBI:
+      purpose: "SBI card EMI only via ICICI Inhouse"
+      constraint: "EMI + SBI card = mandatory, baaki sab forbidden"
+      inst_code: ISBIC1IN
+    IICT:
+      purpose: "International acquiring leg"
+      constraint: "No PreAuth, no CVV-less"
+      inst_code: IICTC1IN
+    IMSO:
+      purpose: "ICICIPAY branded path"
+      note: "Same inhouse as ICICIPAY — verify duplication intent"
+
+  test_priorities:
+    P0:
+      - ICIS ke upar koi bhi routing → blocked
+      - RuPay card ICICI gateway pe → rejected
+    P1:
+      - ISBI: sirf SBI EMI accept karo
+      - Pre-Auth: sirf ICCY + ICIA
+
+  data_gaps:
+    - ICIS: Inst Code, schemes, paymode all missing — verify before any use
+
+# ─────────────────────────────────────────────────────────────
+# HDFC
+# ─────────────────────────────────────────────────────────────
+
+HDFC:
+  gateway_count: 5
+  gateways: [HDFC, HDFCADV, HDFCPAY, HDFI, IHDF]
+  retrieval_keys: [HDFC, HDFCADV, HDFCPAY, HDFI, IHDF, HDFC_FSS, HDFC_MPGS, HDFC_Cybersource, HDFC_Inhouse]
+
+  strengths:
+    - "Full PreAuth on all domestic gateways (HDFC, HDFCADV, HDFCPAY, HDFI)"
+    - "CVV-less on all domestic gateways"
+    - "Widest scheme coverage: Visa, MC, RuPay, Diners"
+    - "Diners support unique to HDFC gateways only (HDFC, HDFCPAY, HDFI)"
+
+  risks:
+
+    - id: HDFC-R01
+      severity: HIGH
+      risk: "HDFCADV (MPGS) — RuPay NOT Live"
+      test_guard: "RuPay card HDFCADV pe route nahi hona chahiye"
+
+    - id: HDFC-R02
+      severity: HIGH
+      risk: "IHDF is international leg — no PreAuth, no CVV-less"
+      test_guard: "PreAuth ya CVV-less IHDF tak route na ho"
+
+    - id: HDFC-R03
+      severity: MEDIUM
+      risk: "Diners scheme sirf HDFC gateways pe live — merchant ko commit karne se pehle verify karo"
+      test_focus: "Diners card transaction coverage — HDFC-specific scenario zaroori hai"
+
+  special_routing:
+    IHDF:
+      purpose: "International acquiring leg"
+      constraint: "No PreAuth, no CVV-less"
+      inst_code: IHDFC1IN
+      note: "Source spreadsheet mein 'International AXIS' likha tha HDFC bank ke liye — corrected per inst code"
+
+  test_priorities:
+    P0:
+      - Diners card → only HDFC/HDFCPAY/HDFI (not other gateways)
+      - HDFCADV: RuPay → not routed
+    P1:
+      - IHDF: no PreAuth/CVV-less guard
+
+# ─────────────────────────────────────────────────────────────
+# AXIS
+# ─────────────────────────────────────────────────────────────
+
+AXIS:
+  gateway_count: 6
+  gateways: [AXIA, AXIN, AXIS, AXWD, AXWB, IAXI]
+  retrieval_keys: [AXIS, AXIA, AXIN, AXWD, AXWB, IAXI, AXIS_MPGS, AXIS_Cybersource, AXIS_Wibmo]
+
+  risks:
+
+    - id: AXIS-R01
+      severity: CRITICAL
+      risk: "AXWD routing for regular txns is a defect"
+      detail: >
+        AXWD enabled only for:
+        - AXIS Issuer card + Issuer Token txn (Guest Checkout)
+        - Native OTP flow
+        Regular credit/debit card txns AXWD tak nahi pahunchne chahiye.
+      test_guard: "Regular card txn AXWD tak route na ho — strict guard zaroori"
+
+    - id: AXIS-R02
+      severity: HIGH
+      risk: "AXIA (MPGS) — RuPay NOT Live"
+      test_guard: "RuPay card AXIA pe route nahi hona chahiye"
+
+    - id: AXIS-R03
+      severity: HIGH
+      risk: "AXWB — No PreAuth support"
+      test_guard: "PreAuth txn AXWB tak route na ho"
+
+    - id: AXIS-R04
+      severity: HIGH
+      risk: "IAXI is international leg — no PreAuth"
+      test_guard: "PreAuth IAXI tak route na ho"
+
+  special_routing:
+    AXWD:
+      purpose: "Direct Gateway — Native OTP / AXIS Issuer / Guest Checkout only"
+      forbidden_use: "Regular card transactions"
+      inst_code: AXWDC1IN
+    IAXI:
+      purpose: "International acquiring leg for AXIS"
+      constraint: "No PreAuth"
+      inst_code: IAXIC1IN
+
+  test_priorities:
+    P0:
+      - AXWD routing guard: regular txn must not reach AXWD
+      - AXIA: RuPay not routed
+    P1:
+      - AXWB: PreAuth not routed
+      - Native OTP via AXWD: end-to-end success
+
+# ─────────────────────────────────────────────────────────────
+# SBI
+# ─────────────────────────────────────────────────────────────
+
+SBI:
+  gateway_count: 1
+  gateways: [SBIFSS]
+  retrieval_keys: [SBI, SBIFSS, SBI_FSS, State_Bank]
+
+  risks:
+
+    - id: SBI-R01
+      severity: HIGH
+      risk: "No PreAuth support on SBIFSS"
+      test_guard: "PreAuth txn SBIFSS tak route na ho"
+
+    - id: SBI-R02
+      severity: HIGH
+      risk: "No CVV-less support on SBIFSS"
+      test_guard: "CVV-less saved card SBIFSS pe attempt nahi hona chahiye"
+
+    - id: SBI-R03
+      severity: MEDIUM
+      risk: "SBI card EMI separately routed via ISBI (ICICI) and KSBI (Kotak)"
+      detail: >
+        SBI card EMI alag gateways se route hoti hai — SBIFSS se nahi.
+        ISBI: ICICI inhouse. KSBI: Kotak FSS.
+      test_focus: "SBI EMI routing SBIFSS se nahi, ISBI/KSBI se ho"
+
+  test_priorities:
+    P0:
+      - PreAuth guard: SBIFSS rejects PreAuth
+      - SBI EMI routing via ISBI/KSBI (not SBIFSS)
+
+# ─────────────────────────────────────────────────────────────
+# BOB (Bank of Baroda)
+# ─────────────────────────────────────────────────────────────
+
+BOB:
+  gateway_count: 3
+  gateways: [BOBFSS, BOBNR, IBOB]
+  retrieval_keys: [BOB, BOBFSS, BOBNR, IBOB, Bank_of_Baroda, BOB_FSS, BOB_Inhouse]
+
+  risks:
+
+    - id: BOB-R01
+      severity: HIGH
+      risk: "No PreAuth support on ANY BOB gateway"
+      test_guard: "PreAuth txn kisi bhi BOB gateway tak route na ho"
+
+    - id: BOB-R02
+      severity: HIGH
+      risk: "BOBNR — RuPay NOT Live"
+      test_guard: "RuPay card BOBNR pe route nahi hona chahiye"
+
+    - id: BOB-R03
+      severity: MEDIUM
+      risk: "IBOB is international leg — no PreAuth"
+      test_guard: "PreAuth IBOB tak route na ho"
+
+  test_priorities:
+    P0:
+      - PreAuth guard: all BOB gateways reject PreAuth
+    P1:
+      - BOBNR: RuPay not routed
+
+# ─────────────────────────────────────────────────────────────
+# Kotak
+# ─────────────────────────────────────────────────────────────
+
+Kotak:
+  gateway_count: 2
+  gateways: [KSBI, NKMB]
+  retrieval_keys: [Kotak, KSBI, NKMB, KTAKC1IN, Kotak_FSS, Kotak_Inhouse]
+
+  risks:
+
+    - id: Kotak-R01
+      severity: HIGH
+      risk: "No PreAuth support on any Kotak gateway"
+      test_guard: "PreAuth txn Kotak gateways tak route na ho"
+
+    - id: Kotak-R02
+      severity: CRITICAL
+      risk: "KSBI is EMI-only routing for SBI cards — Kotak cards ke liye nahi"
+      detail: "KSBI ke through sirf SBI card ka EMI route ho — Kotak ya kisi aur bank ke card nahi"
+      test_guard: "Non-SBI card KSBI tak route na ho"
+
+  test_priorities:
+    P0:
+      - KSBI: only SBI EMI (Kotak card ya regular txn forbidden)
+      - PreAuth guard: all Kotak gateways reject PreAuth
+
+# ─────────────────────────────────────────────────────────────
+# AMEX
+# ─────────────────────────────────────────────────────────────
+
+AMEX:
+  gateway_count: 3
+  gateways: [AMEX, AMEXADV, IMEX]
+  retrieval_keys: [AMEX, American_Express, AMEXADV, IMEX, Amex]
+
+  strengths:
+    - "PreAuth supported on all 3 gateways"
+    - "CVV-less (AMEX token) on all"
+
+  risks:
+
+    - id: AMEX-R01
+      severity: CRITICAL
+      risk: "AMEX gateways: Amex scheme ONLY — Visa/MC/RuPay route nahi hona chahiye"
+      test_guard: "Non-Amex card kisi bhi AMEX gateway tak route na ho"
+
+    - id: AMEX-R02
+      severity: HIGH
+      risk: "IMEX is international leg"
+      detail: "Domestic Amex transactions IMEX pe route nahi hone chahiye"
+
+  test_priorities:
+    P0:
+      - Scheme guard: non-Amex card → not routed to AMEX gateways
+    P1:
+      - PreAuth on AMEX: success path
+      - IMEX: international Amex only
+
+# ─────────────────────────────────────────────────────────────
+# RBL
+# ─────────────────────────────────────────────────────────────
+
+RBL:
+  gateway_count: 2
+  gateways: [RBHT, IRBH]
+  retrieval_keys: [RBL, RBHT, IRBH, Hitachi, RBL_Hitachi]
+
+  risks:
+
+    - id: RBL-R01
+      severity: HIGH
+      risk: "RBHT — incomplete data in inventory"
+      detail: "Paymodes, PreAuth, CVV-less columns all blank/unknown"
+      action: "Verify inventory before generating tests"
+
+    - id: RBL-R02
+      severity: HIGH
+      risk: "IRBH — international leg, incomplete data"
+      action: "Do not generate tests until data verified"
+
+  data_gaps:
+    - RBHT: Paymodes unknown, PreAuth unknown, CVV-less unknown
+    - IRBH: International, Paymodes unknown
+
+  test_priorities:
+    P0:
+      - Data verification before any test generation
+    note: "Insufficient data — spawn warning when Jira mentions RBL"
+
+# ─────────────────────────────────────────────────────────────
+# Cross-bank risk summary
+# ─────────────────────────────────────────────────────────────
+
+cross_bank_risks:
+
+  pre_auth_matrix:
+    supported: [HDFC_all_domestic, AXIS_AXIA_AXIN_AXIS, AMEX_all, ICICI_ICCY_ICIA]
+    unsupported: [SBI, BOB, Kotak, AXWB, IAXI, IHDF, IBOB, IICT, IRBH, IMSO, ISBI, KSBI, ICICIDIRECT, ICICIPAY]
+
+  rupay_live_matrix:
+    live: [AXIN, AXIS, BOBFSS, HDFC, HDFCPAY, HDFI, IAXI, IHDF, KSBI, NKMB, SBIFSS]
+    not_live: [AXIA, BOBNR, HDFCADV, ICCY, ICIA, ICICIDIRECT, ICICIPAY, IICT, IMSO, ISBI, IBOB, IMEX, AMEX, AMEXADV]
+
+  diners_support:
+    only_on: [HDFC, HDFCPAY, HDFI]
+    note: "Diners is unique to these 3 HDFC gateways — nowhere else"
+
+  incomplete_data:
+    - ICIS: "All fields incomplete — DO NOT USE"
+    - RBHT: "Paymodes, PreAuth, CVV-less unknown"
+    - IRBH: "Incomplete international entry"

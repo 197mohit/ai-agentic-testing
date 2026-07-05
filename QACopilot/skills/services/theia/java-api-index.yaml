@@ -1,0 +1,63 @@
+# java-api-index.yaml — theia
+# All paths relative to pgp_automation/src/main/java (or autumn_classes root).
+
+# Service-specific API wrapper classes
+api_classes:
+  - com/paytm/api/theia/OrderPay.java
+  - com/paytm/api/theia/FetchMerchantInfo.java
+  - com/paytm/api/theia/FetchMerchantInfoV2.java          # V2 endpoint — TxnTokenFetchMerchantInfoV2Test
+  - com/paytm/api/theia/FetchMerchantUserInfo.java
+  - com/paytm/api/theia/FetchCardDetails.java
+  - com/paytm/api/theia/FetchCardIndexNumber.java
+  - com/paytm/api/theia/FetchUserPaymentModeStatus.java
+  - com/paytm/api/theia/FetchQRPaymentDetails.java
+  - com/paytm/api/theia/FetchEMIPaymentChannels.java
+  - com/paytm/api/theia/ApplyPromoV2Api.java
+  - com/paytm/api/theia/ApiV1ApplyPromo.java
+  - com/paytm/api/theia/ApiV2ApplyPromo.java
+  - com/paytm/api/theia/ItemLevelApplyPromo.java
+  - com/paytm/api/theia/Txnstatushandlerinternal.java
+  - com/paytm/api/theia/TheiaApiQrCreate.java
+  - com/paytm/api/theia/FetchPublicKey.java
+  - com/paytm/api/theia/CloseOrder.java
+  - com/paytm/api/theia/emiSubvention/ApiV1Bank.java      # EmiSubventionApiTests
+  - com/paytm/api/theia/emiSubvention/ApiV1Tenure.java
+  - com/paytm/api/theia/emiSubvention/ApiV1Validate.java
+  - com/paytm/api/ProcessTransactionV1.java               # ProcessTransactionAPI test
+
+# Service-specific DTO / request classes
+dto_classes:
+  - com/paytm/dto/theia/FetchPublicKeyRequestDTO.java
+  - com/paytm/dto/theia/FetchMerchantInfoV2DTO.java       # required by FetchMerchantInfoV2
+
+# Service-specific helper classes
+helper_classes: []
+
+# Shared framework classes (needed by all services)
+shared_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Autumn framework base classes
+# (relative to autumn/autumn/src/main/java)
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+minimal:
+  api_classes:
+    - com/paytm/api/theia/OrderPay.java
+    - com/paytm/api/theia/FetchMerchantInfo.java
+    - com/paytm/api/theia/Txnstatushandlerinternal.java
+  dto_classes:
+    - com/paytm/dto/theia/FetchPublicKeyRequestDTO.java
+  helper_classes: []
+  shared_classes:
+    - com/paytm/appconstants/Constants.java
+    - com/paytm/LocalConfig.java
+  autumn_classes: []

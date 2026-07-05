@@ -1,0 +1,191 @@
+# Fallback Rules — ICICI Quick Checkout NB
+#
+# MOST CRITICAL FILE in this layer.
+#
+# QC NB ka sabse important aur commonly-missed domain rule:
+# OTP on Bank Page aur OTP on Merchant Page ka fallback behavior FUNDAMENTALLY DIFFERENT hai.
+#
+# Bank Page: invalid/disabled QC → SILENT fallback to normal NB (no error, user just sees normal auth)
+# Merchant Page: invalid/disabled QC → EXPLICIT ERROR response (no fallback, payment blocked)
+#
+# Yeh asymmetry test karna engineers aksar bhool jaate hain.
+#
+# Runtime usage:
+#   QAPlanAgent: is asymmetry ke basis pe test pairs generate kare
+#   TestImplAgent: per-mode expected behavior assertion ke liye
+
+domain: netbanking
+subdomain: icici_qc
+artifact: fallback_rules
+version: "1.0"
+retrieval_keys:
+  - fallback
+  - silent fallback
+  - QC disabled
+  - bank disabled
+  - customer disabled
+  - merchant not enabled
+  - OTP on Bank Page fallback
+  - OTP on Merchant Page error
+  - normal shopping mall
+  - QC fallback behavior
+
+# ─────────────────────────────────────────────────────────────
+# The core asymmetry
+# ─────────────────────────────────────────────────────────────
+
+core_asymmetry:
+  otp_on_bank_page:
+    fallback_type: SILENT
+    behavior: "QC flow ignored → payment processed as normal shopping mall NB transaction"
+    merchant_knows: false
+    user_experience: "Normal bank auth screen (User ID + Password)"
+    test_assertion: "Normal NB response — NO QC-specific params (no QCSTATUS error, no error code)"
+
+  otp_on_merchant_page:
+    fallback_type: EXPLICIT_ERROR
+    behavior: "Error message sent to merchant — payment NOT processed"
+    merchant_knows: true
+    user_experience: "Merchant must handle error and re-initiate normal NB txn"
+    test_assertion: "Error response received — STATUS=FAILED / error message present"
+
+# ─────────────────────────────────────────────────────────────
+# Trigger conditions for fallback/error
+# ─────────────────────────────────────────────────────────────
+
+fallback_triggers:
+
+  - id: FB-01
+    condition: bank_disabled_qc_globally
+    description: "Bank ne Quick Checkout feature completely disable kiya hai"
+    otp_bank_page:
+      behavior: silent_fallback_to_normal_nb
+      test: "Send valid QC request → expect normal NB response, no QC params"
+    otp_merchant_page_qco:
+      behavior: explicit_error
+      test: "Send MD=QCO → expect STATUS=FAILED/error response"
+    otp_merchant_page_qcp:
+      behavior: explicit_error
+      test: "Send MD=QCP → expect STATUS=FAILED/error response"
+
+  - id: FB-02
+    condition: customer_disabled_qc
+    description: "Customer ne apne account mein QC feature disable kiya"
+    otp_bank_page:
+      behavior: silent_fallback_to_normal_nb
+      test: "Valid QC request for customer who disabled QC → normal NB flow"
+    otp_merchant_page:
+      behavior: explicit_error
+      test: "MD=QCO for disabled customer → error response"
+
+  - id: FB-03
+    condition: merchant_not_enabled_for_qc
+    description: "Bank ne is merchant ke liye QC enable nahi kiya"
+    otp_bank_page:
+      behavior: silent_fallback_to_normal_nb
+      test: "QC request from non-enabled merchant → normal NB"
+    otp_merchant_page:
+      behavior: explicit_error
+      test: "MD=QCO from non-enabled merchant → error"
+
+  - id: FB-04
+    condition: required_params_missing
+    description: "Koi mandatory QC param missing ya invalid format mein"
+    missing_params_examples: [SPID, FEDID, TOKEN, QC flag itself]
+    otp_bank_page:
+      behavior: silent_fallback_to_normal_nb
+      test: "Missing SPID → normal NB, no QC response params"
+    otp_merchant_page:
+      behavior: explicit_error
+      test: "Missing SPID in QCO → error response"
+
+  - id: FB-05
+    condition: invalid_param_format
+    description: "Param present hai par format galat hai"
+    examples:
+      - FEDID > 20 chars
+      - TOKEN > 20 chars
+      - OTP > 6 chars
+    otp_bank_page:
+      behavior: silent_fallback_to_normal_nb
+    otp_merchant_page:
+      behavior: explicit_error
+
+  - id: FB-06
+    condition: qc_flag_not_Y
+    description: "QC param missing ya value ≠ Y"
+    all_modes:
+      behavior: treated_as_normal_shopping_mall
+      test: "QC=N → normal NB flow, no QC features activated"
+
+  - id: FB-07
+    condition: reg_flag_invalid_value
+    description: "REG flag N/Y ke alawa koi value"
+    all_modes:
+      behavior: treated_as_normal_shopping_mall
+      test: "REG=X → normal NB flow"
+
+  - id: FB-08
+    condition: fedid_token_validation_fails
+    description: "FEDID/TOKEN mismatch ya invalid during subsequent txn"
+    otp_bank_page:
+      behavior: silent_fallback_to_normal_nb
+      test: "Invalid FEDID in REG=Y request → user sees normal auth page"
+    otp_merchant_page:
+      behavior: explicit_error
+
+# ─────────────────────────────────────────────────────────────
+# Test generation matrix
+# ─────────────────────────────────────────────────────────────
+
+test_matrix:
+  description: >
+    Har fallback trigger ke liye MINIMUM 2 tests:
+    1. OTP on Bank Page: SILENT fallback assert karo
+    2. OTP on Merchant Page: EXPLICIT ERROR assert karo
+
+  per_trigger_minimum:
+    bank_page_test:
+      setup: "Trigger condition active"
+      mode: OTP_on_bank_page
+      expected: "Normal NB response — no QCSTATUS error, no QC-specific error params"
+      assert_absent: [QC error codes, QCSTATUS failure fields indicating QC error]
+
+    merchant_page_test:
+      setup: "Same trigger condition active"
+      mode: OTP_on_merchant_page (QCO)
+      expected: "Error response — STATUS=FAILED or error message"
+      assert_present: [error_status, error_message]
+
+  critical_pairs:
+    - trigger: bank_disabled
+      bank_page: "normal NB flow proceeds"
+      merchant_page: "QCO returns error, QCP not even reached"
+
+    - trigger: merchant_not_enabled
+      bank_page: "normal NB flow proceeds"
+      merchant_page: "QCO returns error"
+
+    - trigger: missing_spid
+      bank_page: "normal NB flow proceeds"
+      merchant_page: "QCO returns error"
+
+    - trigger: invalid_fedid_in_subsequent
+      bank_page: "user redirected to normal auth (not QC page)"
+      merchant_page: "QCO returns error"
+
+# ─────────────────────────────────────────────────────────────
+# What NOT to assert for silent fallback
+# ─────────────────────────────────────────────────────────────
+
+silent_fallback_assertions:
+  do_assert:
+    - Normal NB transaction completes (if user authenticates normally)
+    - QCSTATUS absent from response OR QCSTATUS=N
+    - FEDID absent from response
+    - TOKEN absent from response
+    - No error message indicating QC failure
+  do_not_assert:
+    - "Error response received" ← WRONG for OTP-bank-page fallback
+    - "Payment blocked" ← WRONG for OTP-bank-page fallback
+    - "QCMSG contains error text" ← May not be present in silent fallback

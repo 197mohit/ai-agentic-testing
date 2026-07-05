@@ -1,0 +1,72 @@
+# forbidden-tokens.yaml — savedcards
+
+forbidden:
+
+  - id: SAVEDCARD_MISSING_DELETE
+    token: "SavedCardHelpers.addCard"
+    except_if_also_present: "SavedCardHelpers.deleteSavedCard"
+    reason: >
+      addCard without deleteSavedCard first → stale cards from previous runs pollute
+      maskedCardNumber order in response → contains() assertions fail intermittently.
+    message: >
+      SavedCardHelpers.addCard se pehle deleteSavedCard(user) call karo.
+    fix: |
+      // WRONG:
+      SavedCardHelpers.addCard(user, expMonth, expYear, cardNumber);
+
+      // CORRECT:
+      SavedCardHelpers.deleteSavedCard(user);
+      SavedCardHelpers.addCard(user, expMonth, expYear, cardNumber);
+
+  - id: FF4J_FLAG_LEAK
+    token: "FF4JFlags.enable"
+    except_if_also_present: "finally"
+    reason: >
+      FF4J flag enabled without try-finally → flag stays enabled on test failure →
+      subsequent tests see unexpected flag state → flaky suite.
+    message: >
+      FF4JFlags.enable() ko try-finally mein wrap karo aur finally mein disable() call karo.
+    fix: |
+      // WRONG:
+      FF4JFlags.enable(flag);
+      Response response = savedCardApi.getSavedCardTokenTypeJWT(user.custId()).execute();
+      FF4JFlags.disable(flag);  // skipped if assertion throws
+
+      // CORRECT:
+      FF4JFlags.enable(flag);
+      try {
+          Response response = savedCardApi.getSavedCardTokenTypeJWT(user.custId()).execute();
+          // assertions...
+      } finally {
+          FF4JFlags.disable(flag);
+      }
+
+  - id: AMEX_WRONG_CARD_LENGTH
+    token: "String.valueOf(CARD_LENGTH)"
+    apply_if_also_present: "AMEX_CARD_NUMBER"
+    reason: >
+      AMEX card length is 15, not 16 (CARD_LENGTH). Using CARD_LENGTH for AMEX
+      makes the cardNoLength assertion fail silently or match wrong value.
+    message: >
+      AMEX card ke liye AMEX_CARD_LENGTH (15) use karo, CARD_LENGTH (16) nahi.
+    fix: |
+      // WRONG for AMEX:
+      .body("cardNoLength", hasItems(String.valueOf(CARD_LENGTH)))
+
+      // CORRECT:
+      .body("cardNoLength", hasItems(String.valueOf(CARD_LENGTH), String.valueOf(AMEX_CARD_LENGTH)))
+
+  - id: COFT_WRONG_TOKEN_TYPE
+    token: "tokenType\", \"SSO\""
+    apply_if_also_present: "SavedCardByMidCustId"
+    reason: >
+      COFT SavedCardByMidCustId accepts only JWT tokenType. SSO token type
+      returns responseStatus=F, httpSubCode=1400. Use JWT for positive tests.
+    message: >
+      COFT ke liye tokenType="JWT" use karo — "SSO" security rejection test ke liye hai.
+    fix: |
+      // WRONG for positive test:
+      tokenMap.put("tokenType", "SSO");
+
+      // CORRECT for positive test:
+      tokenMap.put("tokenType", "JWT");

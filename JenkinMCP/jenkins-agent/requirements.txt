@@ -1,0 +1,14 @@
+# ── Runtime ───────────────────────────────────────────────────────
+google-genai>=1.0.0          # Gemini LLM client (CLI agent mode)
+requests>=2.31.0             # Jenkins REST API HTTP client
+python-dotenv>=1.0.0         # .env file loading
+rich>=13.7.0                 # Terminal UI (CLI mode only)
+mcp[cli]>=1.0.0              # MCP server framework (server.py)
+uvicorn>=0.30.0              # ASGI server for SSE/HTTP transport mode
+starlette>=0.40.0            # Middleware for Bearer auth (SSE mode)
+
+# stdlib used (no install needed): sqlite3, threading, uuid, json, pathlib
+
+# ── Test ──────────────────────────────────────────────────────────
+pytest>=8.0.0
+responses>=0.25.0            # HTTP mocking for future test_jenkins_client.py

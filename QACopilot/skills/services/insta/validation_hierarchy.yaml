@@ -1,0 +1,132 @@
+# Validation Hierarchy — insta (instaproxy)
+#
+# P0 = Mandatory in EVERY test — agar missing hai toh test invalid hai
+# P1 = Required in happy-path and callback tests
+# P2 = Required only in specific scenario tests (log validation, DB, etc.)
+#
+# LLM ko ye instructions follow karni hain:
+# - P0 assertions kisi bhi test mein skip NAHI karna
+# - P1 assertions happy-path tests mein skip NAHI karna
+# - P2 assertions tabhi add karo jab scenario specifically require kare
+
+version: "1.0"
+service: insta
+
+validation_layers:
+
+  P0_mandatory:
+    description: "Har test mein ye assertions ZAROOR honi chahiye. Inka absence = invalid test."
+    assertions:
+      - id: P0-A1
+        what: "HTTP status code"
+        how:
+          bank_response_service: "assertThat(resp.getStatusCode()).isIn(200, 302, 500)"
+          upi_create_order: "assertThat(response.getStatusCode()).isEqualTo(200)"
+          reqval: "assertThat(response.getStatusCode()).isEqualTo(200)"
+        note: "BankResponseService ke liye KABHI strict isEqualTo(200) nahi"
+
+      - id: P0-A2
+        what: "TxnStatus terminal state (async flow complete hona)"
+        how: |
+          TxnStatus txnStatus = new TxnStatus(mid, orderId);
+          txnStatus.executeUntilNotPending();
+          txnStatus.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString()).AssertAll();
+        applies_to: [processTxnV1_flows, upi_payment_flows]
+        skip_if: "API-only coverage tests (BankResponseService without full e2e flow)"
+
+      - id: P0-A3
+        what: "Response object not null"
+        how: "assertThat(response).isNotNull()"
+
+  P1_standard:
+    description: "Happy-path aur callback tests mein required. Coverage tests mein optional."
+    assertions:
+      - id: P1-A1
+        what: "Gateway name validation (TxnStatus)"
+        how:
+          icici_nb: "txnStatus.validateGatewayName(Constants.Gateway.ICICI.toString())"
+          generic: "txnStatus.validateGatewayName(expectedGateway)"
+        note: "Constants.Gateway enum use karo — string literal nahi"
+
+      - id: P1-A2
+        what: "Payment mode validation (TxnStatus)"
+        how:
+          nb: "txnStatus.validatePaymentMode(\"NB\")"
+          upi: "txnStatus.validatePaymentMode(\"UPI\")"
+        note: "TxnStatus mein 'NB' short form use hota hai"
+
+      - id: P1-A3
+        what: "ResponsePage validations (UI flows)"
+        how: |
+          ResponsePage responsePage = new ResponsePage();
+          responsePage.waitUntilLoads();
+          responsePage.validatePaymentMode("NB");
+          responsePage.validateGatewayName(Constants.Bank.ICICI.toString());
+          responsePage.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString());
+          responsePage.assertAll();
+        applies_to: [ui_nb_flows, ui_payment_flows]
+
+      - id: P1-A4
+        what: "NPCI transaction reference (UPI CreateOrder)"
+        how: "assertThat(response.jsonPath().getString(\"npciTxnId\")).isNotNull()"
+        applies_to: [upi_create_order]
+
+      - id: P1-A5
+        what: "Soft assertions complete hona"
+        how: "softly.assertAll()  // final statement mein"
+        applies_to: [tests_using_softassertions]
+        note: "SoftAssertions use karo to: softly = new SoftAssertions()"
+
+  P2_deep:
+    description: "Specific scenario tests mein required. Mention hone par add karo."
+    assertions:
+      - id: P2-A1
+        what: "Log validation — pod logs fetch karna"
+        how: |
+          String logs = LogsValidationHelper.verifyLogsOnPod(
+                  PG2LogsValidationHelper.setEnvService.instaproxy, orderId);
+        applies_to: [icici_qc_flows, udf3_flag_tests]
+        when_required: "Jab ticket mein log validation ya flag behavior mention ho"
+
+      - id: P2-A2
+        what: "QC security check — FEDID/TOKEN not in logs"
+        how: |
+          softly.assertThat(logs).as("FEDID not leaked").doesNotContain("FEDID=");
+          softly.assertThat(logs).as("TOKEN not leaked").doesNotContain("TOKEN=");
+          softly.assertThat(logs).as("PRN orderId present").contains("PRN=" + orderId + "&");
+        applies_to: [qc_registration, qc_subsequent]
+
+      - id: P2-A3
+        what: "UDF3 flag assertion (flag ON vs OFF variant)"
+        how:
+          flag_on: "softly.assertThat(logs).as(\"udf3 absent\").doesNotContain(\"<udf3>\" + orderId + \"</udf3>\")"
+          flag_off: "softly.assertThat(logs).as(\"udf3 present\").contains(\"<udf3>\" + orderId + \"</udf3>\")"
+        applies_to: [instaproxy_udf3_tests]
+
+      - id: P2-A4
+        what: "HTML template check (QC)"
+        how: |
+          softly.assertThat(DriverManager.getDriver().getPageSource())
+                .as("QC HTML template").contains("icicicorpnbqc.html");
+        applies_to: [qc_flows]
+
+      - id: P2-A5
+        what: "Refund log validation"
+        how: "SyncRefund ke baad refundId logs mein check karo"
+        applies_to: [refund_flows]
+
+# Quick reference for LLM:
+quick_reference:
+  minimum_valid_test: |
+    // P0: HTTP status
+    assertThat(response.getStatusCode()).isIn(200, 302, 500);  // BankResponse ke liye
+    // P0: Terminal state
+    txnStatus.executeUntilNotPending();
+    txnStatus.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString()).AssertAll();
+
+  happy_path_test: |
+    // P0 + P1 both required
+    // P0: HTTP + terminal state (upar jaisa)
+    // P1: gateway + payment mode + responsePage validations
+    txnStatus.validateGatewayName(Constants.Gateway.ICICI.toString())
+             .validatePaymentMode("NB").AssertAll();

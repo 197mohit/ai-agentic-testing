@@ -1,0 +1,80 @@
+# forbidden-tokens.yaml — pgp-automation
+#
+# pgp_automation-wide forbidden patterns.
+# Global patterns already in test_impl_agent.py are noted but not duplicated here.
+
+forbidden:
+  - token: ".waitUntilLoads()."
+    reason: >
+      ResponsePage.waitUntilLoads() returns void — chaining produces a compile error.
+      Pattern: ResponsePage rp = new ResponsePage(); rp.waitUntilLoads(); rp.validateStatus(...);
+
+  - token: "new ResponsePage().waitUntilLoads()"
+    reason: >
+      Same as above — waitUntilLoads() returns void. Store ResponsePage in a variable first.
+
+  - token: "executePaymentFlow("
+    reason: >
+      No such method on PGPBaseTest or any helper. Use the manual flow:
+      checkoutPage.createOrder → CashierPageFactory.getCashierPage → cashierPage.payBy → ResponsePage → TxnStatus.
+
+  - token: "validateResponse("
+    except_if_also_present: "softly.assertThat"
+    reason: >
+      No PGPBaseTest.validateResponse(Response, MerchantType) exists.
+      Use JsonPath, TxnStatus fluent chain, or ResponsePage validators directly.
+
+  - token: "getCreditCard()"
+    reason: >
+      User has no getCreditCard() method. Card data lives in PaymentDTO constants:
+      PaymentDTO.HDFC_GUEST_CHECKOUT_ISSUER_CARD, PaymentDTO.EXP_MONTH, PaymentDTO.EXP_YEAR.
+
+  - token: "getLoginId()"
+    reason: >
+      User has no getLoginId() method. Use user.mobNo() for the mobile number.
+
+  - token: "getPhoneNumber()"
+    reason: >
+      User has no getPhoneNumber() method. Use user.mobNo().
+
+  - token: "Thread.sleep("
+    reason: >
+      Never use Thread.sleep() in tests. Use txnStatus.executeUntilNotPending()
+      to poll PG status, or ResponsePage.waitUntilLoads() for UI page waits.
+
+  - token: "System.out.println("
+    reason: >
+      Use Reporter.report.info(...) / warn(...) / error(...) for all test logging.
+
+  - token: "setCardNumber("
+    reason: >
+      No such method on PaymentDTO. Use setCreditCardNumber() or setDebitCardNumber().
+
+  - token: "setExpiryMonth("
+    reason: >
+      No such method on PaymentDTO. Use setExpMonth(String).
+
+  - token: "setExpiryYear("
+    reason: >
+      No such method on PaymentDTO. Use setExpYear(String).
+
+  - token: "setCardCVV("
+    reason: >
+      No such method on PaymentDTO. Use setCvvNumber(String).
+
+  - token: "setBankCode("
+    reason: >
+      No such method on PaymentDTO for bank name. Use setBankName(String).
+
+  - token: "SoftAssertion "
+    reason: >
+      Wrong type — compile error. Use SoftAssertions (plural, from org.assertj.core.api.SoftAssertions).
+
+  - token: "setInvoiceNo("
+    reason: >
+      No such method on OrderFactory builder. Use setMERC_UNQ_REF(invoiceNo) for merchant reference.
+
+  - token: "ms.pgp.model"
+    reason: >
+      ms-pgp-model types from the service repo are not on the pgp_automation classpath.
+      Use com.paytm.dto.* and JsonPath for response handling.

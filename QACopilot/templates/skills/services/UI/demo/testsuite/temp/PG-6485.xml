@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
+<suite name="PG-6485" verbose="1">
+
+    <!-- Subset from checkoutjs_revamp.xml PGP-29613_CheckoutJsMerchantElementTest (lines 358-383) -->
+    <test name="PGP-29613_CheckoutJsMerchantElementTest">
+        <parameter name="theme" value="checkoutjse_web_revamp"/>
+        <classes>
+            <class name="scripts.Native.checkoutjs.CheckoutJsMerchantElementQcDemo">
+                <methods>
+                    <exclude name="loginstatePPBLQcDemo"/>
+                    <include name="validate_vpa_msgQcDemo"/>
+                    <include name="LogoutUPIQcDemo"/>
+                    <exclude name="addandpayCCQcDemo"/>
+                    <include name="integrateEMIQcDemo"/>
+                    <include name="loginstateUPIQcDemo"/>
+                    <include name="LogoutNBQcDemo"/>
+                    <include name="integrateNBQcDemo"/>
+                    <include name="loginstateNBQcDemo"/>
+                    <exclude name="loginstateSavedVPAQcDemo"/>
+                    <include name="validate_vpa_msg_SubscriptionQcDemo"/>
+                    <include name="EMISubElementJsItembased09QcDemo"/>
+                    <include name="Nonloggedin_validate_vpa_msg_SubscriptionQcDemo"/>
+                    <include name="EMISubElementJsItembased04QcDemo"/>
+                    <include name="Nonlogeedin_validate_vpa_msgQcDemo"/>
+                    <include name="integrateCardQcDemo"/>
+                    <include name="integrateUPIQcDemo"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+
+</suite>

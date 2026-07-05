@@ -1,0 +1,158 @@
+# Timeout Behavior — Card Acquiring Domain
+#
+# Per-call-type timeout routing. Yeh sabse common implementation bug hai.
+# Galat state (FAILED vs PENDING) customer dispute ya revenue leakage deta hai.
+#
+# Golden rule: Bank Form timeout = FAILED. Auth/Status Query/Refund timeout = PENDING.
+#
+# Runtime usage:
+#   QAPlanAgent: har network call ke liye timeout scenario generate karne ke liye
+#   TestImplAgent: exact expected state assertion ke liye
+#
+# Retrieval keys: timeout, connect timeout, read timeout, exception, PENDING, FAILED
+
+domain: card_acquiring
+artifact: timeout_behavior
+version: "1.0"
+retrieval_keys:
+  - timeout
+  - connect timeout
+  - read timeout
+  - exception handling
+  - network failure
+  - timeout state
+  - timeout routing
+  - bank timeout
+
+# ─────────────────────────────────────────────────────────────
+# Core routing rules
+# ─────────────────────────────────────────────────────────────
+
+timeout_rules:
+
+  - id: TO-01
+    call_type: bank_form
+    description: "Redirect to bank's hosted payment page / 3DS page"
+    timeout_types: [connect_timeout, read_timeout, uncaught_exception]
+    expected_state: FAILED
+    rationale: >
+      User ne bank ka page dekha hi nahi — txn initiate hua hi nahi.
+      Bank ne kuch process nahi kiya. FAILED safe hai.
+    risk_of_wrong_direction:
+      PENDING_instead_of_FAILED: >
+        False pending state — recon kabhi settle nahi karega, Operations ko investigate karna padega.
+    test_assertion: "bank_form_call(throws timeout) → txn.state == FAILED"
+    test_cases:
+      - bank_form_connect_timeout  → FAILED
+      - bank_form_read_timeout     → FAILED
+      - bank_form_exception        → FAILED
+
+  - id: TO-02
+    call_type: authorization
+    description: "PG calls bank API to authorize card payment"
+    timeout_types: [connect_timeout, read_timeout, uncaught_exception]
+    expected_state: PENDING
+    rationale: >
+      Bank ne request receive kar li hogi aur process bhi kar li hogi.
+      Humein result nahi mila — bina verify kiye SUCCESS ya FAILED nahi keh sakte.
+      PENDING se Status Query ya Recon resolve karega.
+    risk_of_wrong_direction:
+      FAILED_instead_of_PENDING: >
+        User ka card debit ho gaya par PG FAILED show kare → customer dispute.
+      SUCCESS_instead_of_PENDING: >
+        User actually debit nahi hua par PG SUCCESS show kare → revenue leakage.
+    test_assertion: "auth_call(throws timeout) → txn.state == PENDING"
+    test_cases:
+      - auth_connect_timeout  → PENDING
+      - auth_read_timeout     → PENDING
+      - auth_exception        → PENDING
+
+  - id: TO-03
+    call_type: capture
+    description: "For Pre-Auth flow: capture settles the held amount"
+    timeout_types: [connect_timeout, read_timeout, uncaught_exception]
+    expected_state: PENDING
+    rationale: >
+      Auth hold placed — capture may have been processed by bank.
+      Cannot conclude without S2S verification.
+    test_assertion: "capture_call(throws timeout) → txn.state == PENDING"
+
+  - id: TO-04
+    call_type: status_query
+    description: "API call to ask bank for current txn state"
+    timeout_types: [connect_timeout, read_timeout, uncaught_exception]
+    expected_state: PENDING
+    rationale: >
+      Status still unknown — ek aur attempt karega ya recon resolve karega.
+      State change NAHI honi chahiye sirf is wajah se ki status query timeout ho gayi.
+    test_assertion: "status_query(throws timeout) → txn.state remains PENDING"
+    note: "Status Query idempotent hai — retry safe hai"
+
+  - id: TO-05
+    call_type: refund
+    description: "Refund initiation call to bank"
+    timeout_types: [connect_timeout, read_timeout, uncaught_exception]
+    expected_state: PENDING
+    rationale: >
+      Bank ne refund process kar liya hoga — bina confirm kiye FAILED nahi keh sakte.
+      PENDING se refund Status Query ya Recon resolve karega.
+    risk_of_wrong_direction:
+      FAILED_instead_of_PENDING: >
+        Bank ne refund diya par PG mein FAILED — customer ko refund mila par PG records galat.
+    test_assertion: "refund_call(throws timeout) → refund.state == PENDING"
+
+# ─────────────────────────────────────────────────────────────
+# Quick reference matrix
+# ─────────────────────────────────────────────────────────────
+
+quick_reference:
+  bank_form   + connect_timeout   → FAILED
+  bank_form   + read_timeout      → FAILED
+  bank_form   + exception         → FAILED
+  auth        + connect_timeout   → PENDING
+  auth        + read_timeout      → PENDING
+  auth        + exception         → PENDING
+  capture     + connect_timeout   → PENDING
+  capture     + read_timeout      → PENDING
+  capture     + exception         → PENDING
+  status_query + connect_timeout  → PENDING (no state change)
+  status_query + read_timeout     → PENDING (no state change)
+  status_query + exception        → PENDING (no state change)
+  refund      + connect_timeout   → PENDING
+  refund      + read_timeout      → PENDING
+  refund      + exception         → PENDING
+
+# ─────────────────────────────────────────────────────────────
+# Common mistakes
+# ─────────────────────────────────────────────────────────────
+
+common_mistakes:
+  - mistake: "Bank Form timeout ko auth timeout ki tarah PENDING treat karna"
+    severity: HIGH
+    correct: "Bank Form timeout → FAILED"
+
+  - mistake: "Auth timeout ko FAILED mark karna"
+    severity: CRITICAL
+    correct: "Auth timeout → PENDING"
+    consequence: "Customer dispute — user debited but PG shows failed"
+
+  - mistake: "Status Query timeout se txn state change karna"
+    severity: HIGH
+    correct: "Status Query timeout → no state change, remain PENDING"
+
+  - mistake: "Refund timeout ko FAILED mark karna"
+    severity: HIGH
+    correct: "Refund timeout → PENDING"
+    consequence: "Bank ne refund diya, PG records mein FAILED — recon break"
+
+# ─────────────────────────────────────────────────────────────
+# Test generation instruction
+# ─────────────────────────────────────────────────────────────
+
+test_generation_guide:
+  principle: >
+    Har network call ke liye 3 timeout scenarios mandatory hain:
+    connect_timeout, read_timeout, uncaught_exception.
+    Expected state TO-01 se TO-05 reference karke derive karo.
+  minimum_test_count: "5 call types × 3 timeout types = 15 timeout test scenarios minimum"
+  priority: P0  # Regression tier-0 mein hain yeh

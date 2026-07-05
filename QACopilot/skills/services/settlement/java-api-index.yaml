@@ -1,0 +1,25 @@
+# java-api-index.yaml — settlement (pg2_settlements_automation)
+
+api_classes:
+  - com/paytm/pg2api/realtimesettlements/Consult.java
+  - com/paytm/pg2api/realtimesettlements/CreateAndWithdrawSettlementService.java
+  - com/paytm/pg2api/realtimesettlements/QueryByRequestID.java
+  - com/paytm/pg2api/realtimesettlements/SettleFreezeService.java
+  - com/paytm/pg2api/settlement_biz/elasticSearch.java
+
+helper_classes:
+  - com/paytm/core/reporting/Reporter.java
+  - com/paytm/pg2api/paymentAdapter/CreateOrderAndPayViaPaymentAdapter.java
+
+shared_classes:
+  - com/paytm/core/merchantDTO/DTOMerchant.java
+
+dto_classes: []
+autumn_classes: []
+
+minimal:
+  api_classes:
+    - com/paytm/pg2api/realtimesettlements/Consult.java
+    - com/paytm/pg2api/realtimesettlements/QueryByRequestID.java
+  helper_classes:
+    - com/paytm/core/reporting/Reporter.java

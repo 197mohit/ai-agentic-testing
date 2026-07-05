@@ -1,0 +1,29 @@
+_meta:
+  provider: AMEX
+  description: American Express — COFT tokenization + EMI tenure behavioral rules
+  payment_modes: [CC, EMI]
+  match_keywords: [amex, american express]
+  source: knowledge/golden_tests/behavioral/GT-046.yaml
+  note: >
+    GT-046 is a shallow test (2 assertions). Only what the behavioral YAML confirms
+    is documented here — nothing added.
+
+quirks:
+  - id: AMEX-Q-001
+    title: EMI tenure lookup uses raw card number; actual payment uses COFT token
+    rule: >
+      When testing Amex EMI with COFT tokenization:
+      - ApiV1Tenure request uses the RAW Amex card number to look up eligible EMI plans
+      - The actual payment (PTC) uses the COFT tokenized equivalent of the same card
+      These are two different identifiers for the same card. The framework must correctly
+      map the tokenized card back to an eligible EMI plan resolved by the raw card lookup.
+    flows: [Amex COFT EMI]
+    priority: P0
+    source: GT-046 key_insight
+
+mandatory_assertions:
+  - flow: EMI tenure API lookup
+    on: API response
+    assertions:
+      - body.resultInfo.resultStatus equals 'S'
+      - softAssertions.assertAll() — all soft assertions collected during flow must pass

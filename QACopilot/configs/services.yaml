@@ -1,0 +1,188 @@
+# Service → Bitbucket repo mapping.
+# Application clones: ~/Downloads/BitBucket/Application/ (see local_path below).
+# Automation repos: sibling folders under pg_automation monorepo (automation_repos.yaml).
+# Optional: automation_repo, automation_base_branch, automation_java_version in automation_repos.yaml / here.
+
+services:
+
+  merchant-status:
+    workspace: ppslteam
+    repo_slug: merchant_status
+    clone_url: https://bitbucket.org/ppslteam/merchant_status.git
+    local_path: ~/pgRepos/merchant_status
+    base_branch: RT1_Mar_2026
+    jira_component: Merchant Status
+    skill_key: merchant-status
+
+  refund-service:
+    workspace: ppslteam
+    repo_slug: refund-service
+    clone_url: https://bitbucket.org/ppslteam/refund_service.git
+    local_path: ~/pgRepos/refund-service
+    base_branch: RT1_Mar_2026
+    jira_component: Refund Service
+    skill_key: refund-service
+
+  insta:
+    # automation_repo: pgp_automation  # optional; omit to use default_automation_repo
+    workspace: paytmteam
+    repo_slug: instaproxy
+    clone_url: https://bitbucket.org/ppslteam/instaproxy.git
+    local_path: ~/pgRepos/instaproxy
+    base_branch: release
+    jira_component: Insta
+    skill_key: insta
+ # Example — adjust paths for your machine or use env PGP_AUTOMATION_ROOT instead of monorepo layout
+  theia:
+    workspace: paytmteam
+    repo_slug: theia
+    clone_url: https://bitbucket.org/ppslteam/theia.git
+    local_path: ~/pgRepos/theia
+    base_branch: RT1_Mar_2026
+    jira_component: Theia
+    skill_key: theia
+
+  ui:
+    workspace: ppslteam
+    repo_slug: UI
+    clone_url: git@bitbucket.org:ppslteam/checkoutjs.git
+    local_path: ~/pgRepos/checkoutjs
+    base_branch: revamp_UI
+    jira_component: UI
+    skill_key: UI
+    # JenkinsMCP services.json key — "ui" would fuzzy-match "merchant-pgpui" via JenkinsMCP's
+    # substring matcher, so we override it to the exact key for the CheckoutJS deploy job.
+    jenkinsmcp_service: checkoutjs
+
+  upi-psp-processor:
+    workspace: paytmteam
+    repo_slug: upi-psp-processor
+    clone_url: git@bitbucket.org:ppslteam/upi-psp-processor.git
+    local_path: ~/pgRepos/upi-psp-processor
+    base_branch: release
+    # UPI PSP Processor is the UPI acquiring module inside instaproxy.
+    # Tests live in pgp_automation under scripts.api.UpiPsp.* and scripts.api.UPI.UpiPspProcessorTests.
+    # Suite XMLs: testsuite/Passed_Suites/upi.xml, upi_offline.xml
+    jira_component: UPI PSP Processor
+    skill_key: upi-psp-processor
+
+  refunds:
+    workspace: paytmteam
+    repo_slug: refund-service
+    clone_url: https://bitbucket.org/ppslteam/refund_service.git
+    local_path: ~/pgRepos/refund-service
+    base_branch: RT1_Mar_2026
+    # refunds = same repo as refund-service. skill_key points to skills/services/refunds/
+    # which covers pgp_automation end-to-end test patterns (sync + async, all payment modes).
+    # Tests: scripts.Refund, scripts.RefundAsync, scripts.RefundTest.*, scripts.api.refund.*,
+    #        scripts.api.instantrefund.*
+    jira_component: Refund
+    skill_key: refunds
+
+  savedcards:
+    workspace: paytmteam
+    repo_slug: savedcardservice
+    clone_url: https://bitbucket.org/ppslteam/savedcardservice.git
+    local_path: ~/pgRepos/savedcardservice
+    base_branch: RT1_Mar_2026
+    # Saved Card Service — card add/fetch/delete, COFT (Card-on-File Token), FF4J flag tests.
+    # Tests: scripts.api.savedcardservice.*, scripts.coft.savedCardService.*,
+    #        scripts.UPISavedVPA, scripts.api.theia.Blocking_SavedCard_QRAndDQR
+    jira_component: Saved Cards
+    skill_key: savedcards
+
+  # ── Promotions (automation under pg_automation monorepo) ───────────────────
+  # Application repos for promo / promo-web not yet under ~/Downloads/BitBucket/Application/
+
+  promo:
+    automation_repo: promotions-automation-suite
+    jira_component: Promo
+    skill_key: promo
+
+  promo-web:
+    automation_repo: promotions-client
+    jira_component: promo-web
+    skill_key: promo-web
+
+  # ── PG2 settlements + affordability discovery/plans (pg2_settlements_automation) ─
+
+  ads:
+    workspace: ppslteam
+    repo_slug: affordability-discovery-service
+    clone_url: git@bitbucket.org:ppslteam/affordability-discovery-service.git
+    local_path: ~/Downloads/BitBucket/Application/affordability-discovery-service
+    base_branch: release
+    automation_repo: pg2_settlements_automation
+    automation_base_branch: master
+    jira_component: ADS
+    skill_key: ads
+
+  settlement:
+    workspace: ppslteam
+    repo_slug: pgsettlement-biz
+    clone_url: git@bitbucket.org:ppslteam/pgsettlement-biz.git
+    local_path: ~/Downloads/BitBucket/Application/pgsettlement-biz
+    base_branch: release
+    # Related settlement application repos (same Jira component, separate clones):
+    #   pgsettlement-core  → ~/Downloads/BitBucket/Application/pgsettlement-core
+    #   pgsettlement-gateway → ~/Downloads/BitBucket/Application/pgsettlement-gateway
+    automation_repo: pg2_settlements_automation
+    automation_base_branch: master
+    jira_component: Settlement
+    skill_key: settlement
+
+  aps:
+    workspace: ppslteam
+    repo_slug: affordability-plans-service
+    clone_url: git@bitbucket.org:ppslteam/affordability-plans-service.git
+    local_path: ~/Downloads/BitBucket/Application/affordability-plans-service
+    base_branch: release
+    automation_repo: pg2_settlements_automation
+    automation_base_branch: master
+    jira_component: APS
+    skill_key: aps
+
+  sts:
+    automation_repo: pg2_settlements_automation
+    automation_base_branch: master
+    jira_component: STS
+    skill_key: sts
+    # Application repo not listed under ~/Downloads/BitBucket/Application/ yet.
+
+  # ── AOA affordability transaction + validation (aoa-automation-qa) ─────────
+
+  ats:
+    workspace: ppslteam
+    repo_slug: affordability-transaction-service
+    clone_url: git@bitbucket.org:ppslteam/affordability-transaction-service.git
+    local_path: ~/Downloads/BitBucket/Application/affordability-transaction-service
+    base_branch: release
+    automation_repo: aoa-automation-qa
+    jira_component: ATS
+    skill_key: ats
+
+  avs:
+    workspace: ppslteam
+    repo_slug: affordability-validation-service
+    clone_url: git@bitbucket.org:ppslteam/affordability-validation-service.git
+    local_path: ~/Downloads/BitBucket/Application/affordability-validation-service
+    base_branch: release
+    automation_repo: aoa-automation-qa
+    jira_component: AVS
+    skill_key: avs
+
+  # ── COFT Center (pgp_automation automation on CoftServiceMaster) ───────────
+
+  coft-center:
+    workspace: ppslteam
+    repo_slug: coft-center
+    clone_url: git@bitbucket.org:ppslteam/coft-center.git
+    local_path: ~/Downloads/BitBucket/Application/coft-center
+    base_branch: release
+    automation_repo: pgp_automation
+    automation_base_branch: CoftServiceMaster
+    automation_sanity_suite: COFT-Sanity.xml
+    jira_component: COFT
+    skill_key: coft-center
+    jenkinsmcp_service: coft
+

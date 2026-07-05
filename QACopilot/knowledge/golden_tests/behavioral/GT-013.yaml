@@ -1,0 +1,27 @@
+golden_id: GT-013
+rank: 13
+class: scripts.UpiQrFlow
+method: TC01_PGP_48730ForNonSubsFlow
+domain: Subscription
+scenario_type: negative
+lifecycle_steps:
+- Initialize a transaction for QR_Subscription_Merchant with txnValue '2' using InitTxnDTO
+  builder
+- Validate InitTxn via NativeHelpers to obtain txnToken and capture orderId
+- Build FetchPaymentOptionsDTO with deepLinkRequiredField=true and generateOrderId=false
+  (second setter overrides first, confirming non-subs flow)
+- Execute FetchPaymentOption API call against the merchant and orderId
+- Assert that the response body string does NOT contain 'deepLink', confirming suppression
+  for non-subscription product code
+mandatory_assertions:
+- body must NOT contain the string 'deepLink' (assertFalse on deepLink presence)
+api_classes_used:
+- InitTxnDTO
+- FetchPaymentOptionsDTO
+- FetchPaymentOption
+- NativeHelpers
+merchant_type: QR_Subscription_Merchant
+key_insight: Even when the client explicitly sets deepLinkRequiredField=true in the
+  FPO request, the gateway must suppress deepLink in the response for non-subscription
+  product code (001), validating server-side enforcement over client-supplied flags.
+extracted_on: 2026-06-06

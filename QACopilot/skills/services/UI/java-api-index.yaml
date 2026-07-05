@@ -1,0 +1,146 @@
+# java-api-index.yaml — UI (CheckoutJS revamp)
+# All paths relative to pgp_automation/src/main/java (or autumn_classes root)
+
+# Service-specific API wrapper classes
+api_classes:
+  - com/paytm/api/nativeAPI/InitTxn.java
+  - com/paytm/api/nativeAPI/FetchPaymentOption.java
+  - com/paytm/api/nativeAPI/FetchPaymentOptionV2.java
+  - com/paytm/api/nativeAPI/FetchPaymentOptionV5.java
+  - com/paytm/api/nativeAPI/MerchantPGPUITheme.java
+  - com/paytm/api/nativeAPI/SendOTP.java
+  - com/paytm/api/nativeAPI/RenewSubscription.java
+  - com/paytm/api/nativeAPI/SubsMandateCallback.java
+  - com/paytm/api/nativeAPI/BankMandatePaymentResponse.java
+  - com/paytm/api/CreateToken.java
+  - com/paytm/api/TxnStatus.java
+  - com/paytm/api/TxnStatusApi.java
+  - com/paytm/api/Transaction.java
+  - com/paytm/api/ProcessTransactionV1.java
+  - com/paytm/api/GetPaymentStatus.java
+  - com/paytm/api/Postpaid.java
+  - com/paytm/api/UpiPredicate.java
+  - com/paytm/api/VersionChange.java
+  - com/paytm/api/theia/FetchQRPaymentDetails.java
+
+# Page objects (src/main/java or autumn pages module)
+page_classes:
+  - com/paytm/pages/CheckoutJsCheckoutPage.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/pages/CashierPageFactory.java
+  - com/paytm/pages/CheckoutPage.java
+  - com/paytm/pages/ResponsePage.java
+  - com/paytm/pages/DirectBankOTPPage.java
+  - com/paytm/pages/BankMandatePage.java
+  - com/paytm/pages/BankMandatePageFactory.java
+  - com/paytm/pages/BankMandateRevampPage.java
+  - com/paytm/pages/RiskVerificationPage.java
+
+# DTO / request classes
+dto_classes:
+  - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+  - com/paytm/dto/NativeDTO/InitTxn/response/InitTxnResponseDTO.java
+  - com/paytm/dto/NativeDTO/FetchPaymentOptionsDTO/FetchPaymentOptionsDTO.java
+  - com/paytm/dto/NativeDTO/FetchQRPaymentDetailsDTO/FetchQRPaymentDetailsDTO.java
+  - com/paytm/dto/NativeDTO/RenewSubscription/RenewSubscriptionDTO.java
+  - com/paytm/dto/checkoutjs/MerchantConfig.java
+  - com/paytm/dto/checkoutjs/UserDetail.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/PeonResponse.java
+  - com/paytm/dto/GetPaymentStatusRequest/GetPaymentStatusDTO.java
+  - com/paytm/dto/processTransactionV1/ProcessTxnV1Request.java
+  - com/paytm/dto/processTransactionV1/response/ProcessTxnV1Response.java
+
+# Helper classes
+helper_classes:
+  - com/paytm/apphelpers/PGPHelpers.java
+  - com/paytm/apphelpers/NativeHelpers.java
+  - com/paytm/apphelpers/CommonHelpers.java
+  - com/paytm/apphelpers/LogsValidationHelper.java
+  - com/paytm/apphelpers/PG2LogsValidationHelper.java
+  - com/paytm/apphelpers/PostpaidHelpers.java
+  - com/paytm/apphelpers/SavedCardHelpers.java
+  - com/paytm/apphelpers/WalletHelpers.java
+  - com/paytm/utils/merchant/GiftVoucher.java
+  - com/paytm/utils/merchant/intersections/MerchantUserIntersection.java
+  - com/paytm/utils/merchant/merchant/util/Merchant.java
+  - com/paytm/utils/merchant/merchant/util/Promo.java
+  - com/paytm/utils/merchant/util/DbQueriesUtil.java
+
+# Shared framework classes
+shared_classes:
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/base/test/User.java
+  - com/paytm/LocalConfig.java
+  - com/paytm/ServerConfigProvider.java
+  - com/paytm/framework/core/DriverManager.java
+  - com/paytm/framework/ui/element/UIElement.java
+  - com/paytm/framework/ui/element/UIElements.java
+  - com/paytm/framework/ui/base/page/BasePage.java
+  - com/paytm/framework/utils/DatabaseUtil.java
+
+# Autumn framework base
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+# Test classes (pgp_automation/src/test/java)
+# Base class for CheckoutJS tests
+test_base:
+  - scripts/Native/checkoutjs/CheckoutJsBase.java
+
+test_classes:
+  - scripts/Native/checkoutjs/CheckoutJsTests.java
+  - scripts/Native/checkoutjs/CheckoutJsEMITests.java
+  - scripts/Native/checkoutjs/CheckoutJsEMINewFlowTest.java
+  - scripts/Native/checkoutjs/CheckoutJsICB.java
+  - scripts/Native/checkoutjs/CheckoutJsMerchantElement.java
+  - scripts/Native/checkoutjs/CheckoutJsUPIIntent.java
+  - scripts/Native/checkoutjs/UISanityCheckoutJS.java
+  - scripts/Native/checkoutjs/UISanityJSonRedirection.java
+  - scripts/Native/checkoutjs/UiSanityElementJs.java
+  - scripts/Native/checkoutjs/MaestroCardCheckout.java
+  - scripts/Native/checkoutjs/AllInOneNegativePreference.java
+  - scripts/Autologin/AutoLogin.java
+  - scripts/Autologin/AutoLoginCheckoutJS.java
+  - scripts/GuestCheckout/GuestCheckoutNative.java
+  - scripts/GuestCheckout/GuestCheckoutUI.java
+  - scripts/UI/UITests.java
+  - scripts/UI/EnhancedUITests.java
+  - scripts/UI/RedirectionNewWindow.java
+  - scripts/UI/redirectionalflowP0NewCases.java
+  - scripts/JSCheckout/CheckoutJSonEnhanced.java
+  - scripts/SubscriptionBlinkCheckout.java
+  - scripts/PGOnly.java
+  - scripts/PayViaNotification.java
+  - scripts/merchantStatus/CheckoutJSmerchantStatusTests.java
+  - scripts/api/PromoAndEmiSubvention/OfferDiscoveryChecksumTest.java
+  - scripts/api/UPI/UPItransactionPG2.java
+  - scripts/BankTransferCheckoutTest.java
+  - scripts/BankOfferOnPCF.java
+  - scripts/ChargeFeeOnAddMoney.java
+  - scripts/OrderAmountFpoV2.java
+  - scripts/DisplayNameOnCheckout/CorrectingEmiAndBankMandate.java
+  - scripts/checkoutJSPostpaidAddNPay.java
+
+# Impl-time subset (TestImplAgent first pass)
+minimal:
+  api_classes:
+    - com/paytm/api/nativeAPI/InitTxn.java
+    - com/paytm/api/nativeAPI/FetchPaymentOption.java
+    - com/paytm/api/TxnStatus.java
+    - com/paytm/api/CreateToken.java
+  dto_classes:
+    - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+    - com/paytm/dto/NativeDTO/InitTxn/response/InitTxnResponseDTO.java
+    - com/paytm/dto/checkoutjs/MerchantConfig.java
+    - com/paytm/dto/checkoutjs/UserDetail.java
+  page_classes:
+    - com/paytm/pages/CheckoutJsCheckoutPage.java
+    - com/paytm/pages/ResponsePage.java
+  helper_classes:
+    - com/paytm/apphelpers/PGPHelpers.java
+    - com/paytm/apphelpers/CommonHelpers.java

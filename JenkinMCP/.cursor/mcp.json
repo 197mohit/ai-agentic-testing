@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "jenkins-agent": {
+      "command": "${workspaceFolder}/jenkins-agent/start-mcp.sh",
+      "args": []
+    }
+  }
+}

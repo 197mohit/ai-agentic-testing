@@ -1,0 +1,49 @@
+# java-api-index.yaml — refund-service
+# All paths relative to pgp_automation/src/main/java (or autumn_classes root).
+
+# Service-specific API wrapper classes
+api_classes:
+  - com/paytm/api/RefundApi.java
+  - com/paytm/api/RefundStatusApi.java
+  - com/paytm/api/MasterRefund.java
+  - com/paytm/api/MasterRefundStatusApi.java
+  - com/paytm/api/RefundCustomSync.java
+  - com/paytm/api/refund/SyncRefund.java
+
+# Service-specific DTO / request classes
+dto_classes:
+  - com/paytm/dto/masterRefund/MasterRefundBody.java
+
+# Service-specific helper classes
+helper_classes:
+  - com/paytm/apphelpers/RefundStatusHelper.java
+  - com/paytm/apphelpers/RefundStatusV1Helper.java
+
+# Shared framework classes (needed by all services)
+shared_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Autumn framework base classes
+# (relative to autumn/autumn/src/main/java)
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+minimal:
+  api_classes:
+    - com/paytm/api/RefundApi.java
+    - com/paytm/api/RefundStatusApi.java
+  dto_classes:
+    - com/paytm/dto/masterRefund/MasterRefundBody.java
+  helper_classes:
+    - com/paytm/apphelpers/RefundStatusHelper.java
+  shared_classes:
+    - com/paytm/appconstants/Constants.java
+    - com/paytm/LocalConfig.java
+  autumn_classes: []

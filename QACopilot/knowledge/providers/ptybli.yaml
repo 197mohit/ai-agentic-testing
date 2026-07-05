@@ -1,0 +1,59 @@
+_meta:
+  provider: PTYBLI
+  description: PTYBLI UPI PSP — behavioral rules for MDR-fee UPI flows
+  payment_modes: [UPI]
+  match_keywords: [ptybli, instaproxy]
+  source: knowledge/golden_tests/behavioral/GT-020.yaml + GT-029.yaml
+  note: Constants and code templates are in skills/providers/ — this file covers rules only
+
+quirks:
+  - id: PTYBLI-Q-001
+    title: externalSerialNo from deeplink tr parameter must be reused for callback and UpiPspConsultFee
+    rule: >
+      Parse the tr parameter from the UPI intent deeplink response to get externalSerialNo.
+      This SAME ESN must be passed to both UpiPspConsultFee API and InstaproxyPtybliResponse callback.
+      Using a different value for either breaks the two-leg UPI flow.
+    flows: [UPI intent, PTYBLI callback]
+    priority: P0
+    source: GT-020 key_insight
+
+  - id: PTYBLI-Q-002
+    title: convenienceFeeValidation must equal MATCH for UPI_SAVINGS with zero MDR
+    rule: >
+      For UPI_SAVINGS payer instrument on MDR_FEE_ON_UPI_SUBTYPE merchant,
+      UpiPspConsultFee response body must contain convenienceFeeValidation = MATCH.
+      This confirms zero MDR fee applied. Missing this assertion leaves fee logic unvalidated.
+    flows: [UPI MDR fee]
+    priority: P0
+    source: GT-020 assertion
+
+  - id: PTYBLI-Q-003
+    title: Async refund returns PENDING (resultCode=601) — not immediate success
+    rule: >
+      After successful PTYBLI UPI payment, initiating refund returns
+      resultStatus=PENDING and resultCode=601 — not immediate success.
+      Poll getRefundStatus for final confirmed state.
+      Treating PENDING as failure is a common test bug.
+    flows: [PTYBLI refund]
+    priority: P1
+    source: GT-029 assertion — body.resultInfo.resultStatus = PENDING, resultCode = 601
+
+mandatory_assertions:
+  - flow: UPI PTYBLI payment
+    on: TxnStatus
+    assertions:
+      - GATEWAYNAME = PTYBLI
+      - STATUS = TXN_SUCCESS
+      - PAYMENTMODE = UPI
+      - TXNID is non-empty
+      - BANKTXNID is non-empty
+
+  - flow: UpiPspConsultFee API
+    on: response body
+    assertions:
+      - body.resultCode = SUCCESS
+      - body.resultCodeId = 001
+      - body.resultMsg = success
+      - body.externalSerialNo = deeplink tr parameter value
+      - body.convenienceFeeValidation = MATCH
+      - body.payerPaymentInstrument = UPI_SAVINGS

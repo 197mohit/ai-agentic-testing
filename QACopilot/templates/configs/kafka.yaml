@@ -1,0 +1,95 @@
+# QACopilot — Kafka configuration (Phase 3)
+#
+# To enable:
+#   1. Start Kafka: docker run -p 9092:9092 apache/kafka:3.7.0
+#   2. Start workers: python main.py workers start
+#   3. Set enabled: true below
+#   4. Restart orchestrator: python main.py serve
+
+enabled: true    # Kafka running via Docker (docker run -p 9092:9092 apache/kafka:3.7.0)
+
+broker:
+  bootstrap_servers: "127.0.0.1:9092"
+
+topics:
+  workflow_requested:       "qacopilot.workflow.requested"
+  jira_fetched:             "qacopilot.jira.fetched"
+  repo_ready:               "qacopilot.repo.ready"
+  diff_done:                "qacopilot.diff.done"
+  qa_plan_done:             "qacopilot.qa.plan.done"
+  scaffold_done:            "qacopilot.scaffold.done"
+  memory_updated:           "qacopilot.memory.updated"
+  # Deployment phase (jenkins-agent)
+  deployment_requested:     "qacopilot.deployment.requested"
+  deployment_started:       "qacopilot.deployment.started"
+  deployment_completed:     "qacopilot.deployment.completed"
+  deployment_failed:        "qacopilot.deployment.failed"
+  suite_execution_started:  "qacopilot.suite.execution.started"
+  suite_execution_completed: "qacopilot.suite.execution.completed"
+  suite_execution_failed:   "qacopilot.suite.execution.failed"
+  dlq:                      "qacopilot.dlq"
+  # Phase B — multi-Jira barrier
+  context_ready:            "qacopilot.context.ready"
+  generation_requested:     "qacopilot.generation.requested"
+  # Phase 1 — retrieval observability (optional, no consumer required yet)
+  retrieval_metrics:        "qacopilot.retrieval.metrics"
+  retrieval_index_repair:   "qacopilot.retrieval.index.repair"
+  retrieval_index_example:  "qacopilot.retrieval.index.example"
+  # Deployment verification + regression gating pipeline
+  deployment_deployed:            "qacopilot.deployment.deployed"
+  deployment_verified:            "qacopilot.deployment.verified"
+  deployment_verification_failed: "qacopilot.deployment.verify.failed"
+  regression_triggered:           "qacopilot.regression.triggered"
+  regression_completed:           "qacopilot.regression.completed"
+  jira_comment_posted:            "qacopilot.jira.comment.posted"
+
+consumer_groups:
+  jira:                  "jira-workers"
+  repo:                  "repo-workers"
+  diff:                  "diff-workers"
+  qa:                    "qa-workers"
+  scaffold:              "scaffold-workers"
+  memory:                "memory-workers"
+  deployment:            "deployment-workers"
+  deployment_manual:     "deployment-manual-workers"   # ManualDeploymentWorker (deployment.requested)
+  orchestrator:          "orchestrator"
+  context_barrier:       "context-barrier-workers"    # Phase B — multi-Jira barrier
+  retrieval_enrichment:  "retrieval-enrichment-workers"  # Phase 5 — parallel prefetch
+  deployment_verification: "deployment-verification-workers"
+  regression_trigger:      "regression-trigger-workers"
+  jira_completion:         "jira-completion-workers"
+
+retry:
+  max_retries: 3
+  backoff_seconds: [10, 30, 60]
+
+# Extra confluent_kafka Consumer kwargs per worker group_key (see BaseWorker.group_key).
+# deployment worker blocks for long Jenkins polls — default max.poll.interval.ms (~5m) is too low.
+consumer_properties:
+  deployment:
+    max.poll.interval.ms: 7200000
+    session.timeout.ms: 120000
+  # Diff worker calls git (variable) + LLM summarisation (~30–120s) — raise to prevent rebalance.
+  diff:
+    max.poll.interval.ms: 600000    # 10 min
+    session.timeout.ms: 60000
+  # QA planning calls LLM (30–120s per call) — raise poll interval to prevent rebalance.
+  qa:
+    max.poll.interval.ms: 600000    # 10 min
+    session.timeout.ms: 60000
+  # Scaffold runs compile + optional repair loops. With cursor_auto 600s timeout
+  # per chunk × multiple chunks + compile repair, worst case ~45 min for complex tickets.
+  scaffold:
+    max.poll.interval.ms: 3600000   # 60 min (was 20 min — MAXPOLL hit on PG-6485)
+    session.timeout.ms: 60000
+  # Verification polls ArgoCD every 30s for up to 10 min (20 retries).
+  deployment_verification:
+    max.poll.interval.ms: 900000    # 15 min
+    session.timeout.ms: 60000
+  # Regression trigger polls Jenkins until suite completes (up to 60 min).
+  regression_trigger:
+    max.poll.interval.ms: 7200000   # 2 hours
+    session.timeout.ms: 120000
+  jira_completion:
+    max.poll.interval.ms: 300000    # 5 min — Jira post is fast
+    session.timeout.ms: 60000

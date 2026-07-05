@@ -1,0 +1,36 @@
+golden_id: GT-008
+rank: 8
+class: scripts.EMI
+method: SuccessfulEBajajFNNONDBDABSOLUTEZEROJS
+domain: EMI
+scenario_type: positive
+lifecycle_steps:
+- Build PaymentDTO with Bajaj Finserv credit card details, expiry 05/2525, CVV 123,
+  and 3-month EMI tenure
+- Initialize transaction via NativeHelpers.Validate_InitTxn with BAJAJFN_MID merchant
+  type and transaction value ₹8000
+- Load CheckoutJS merchant config, attach txnToken, and create CheckoutJS order via
+  checkoutjsPage
+- Select EMI payment mode on CashierPage using the configured PaymentDTO
+- Detect and switch to child browser window opened by DirectBankOTPPage, submit OTP
+  '111111', then switch back to parent window
+- Wait for ResponsePage to fully load, confirming transaction completion
+mandatory_assertions:
+- ResponsePage loads successfully (waitUntilLoads passes without timeout)
+- Transaction status reflects successful EMI payment (implicit via ResponsePage load)
+api_classes_used:
+- PaymentDTO
+- InitTxnDTO
+- NativeHelpers
+- MerchantConfig
+- CashierPageFactory
+- DriverManager
+providers:
+- BajajFinserv
+merchant_type: BAJAJFN_MID
+key_insight: BajajFN Non-DB Absolute Zero EMI authentication redirects to a child
+  browser window for OTP entry rather than an inline OTP widget, requiring explicit
+  multi-window handle iteration and switching before OTP submission — a flow deviation
+  from standard EMI providers that can silently fail if the driver context is not
+  restored to the parent window before ResponsePage validation.
+extracted_on: 2026-06-06

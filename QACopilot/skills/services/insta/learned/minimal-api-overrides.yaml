@@ -1,0 +1,4 @@
+# Learned API paths merged into minimal tier at scaffold time.
+# Entries promoted to canonical minimal: in java-api-index.yaml — keep this file empty
+# until the next compile-driven learnings.
+learned_additions: []

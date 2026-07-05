@@ -1,0 +1,32 @@
+golden_id: GT-032
+rank: 32
+class: scripts.api.UPI.UpiCreditCard
+method: validateTheiaUPIIntentforVOUCHER
+domain: UPI
+scenario_type: positive
+lifecycle_steps:
+- Acquire a read-only test user with label UPIPG2FF4JCONFIGUSER and initiate a transaction
+  for amount 220.55 on UPI_VOUCHER_ENABLED_MID merchant via InitTxn API
+- Extract txnToken from InitTxn response and build a FetchPaymentOptions request
+- Execute FetchPaymentOptions and assert the response reports success (resultStatus=S,
+  resultCode=0000, resultMsg=Success)
+- Build a ProcessTxnV1Request for UPI_INTENT payment mode with authMode=3D and mobile
+  device risk metadata (Android/Redmi Note 5 user-agent, LBS coordinates)
+mandatory_assertions:
+- body.resultInfo.resultStatus == 'S' (FetchPaymentOptions response)
+- body.resultInfo.resultCode == '0000' (FetchPaymentOptions response)
+- body.resultInfo.resultMsg == 'Success' (FetchPaymentOptions response)
+api_classes_used:
+- InitTxnDTO
+- InitTxn
+- FetchPaymentOptionsDTO
+- FetchPaymentOption
+- ProcessTxnV1Request
+providers: []
+merchant_type: UPI_VOUCHER_ENABLED_MID
+key_insight: This test verifies that the Theia UPI Intent deeplink flow (mobile app
+  handoff via UPI_INTENT + 3D authMode) is correctly available and processable for
+  merchants with VOUCHER capability enabled — a non-trivial intersection of payment
+  mode and merchant feature flag that could silently break if voucher config overrides
+  UPI intent routing.
+extracted_on: 2026-06-06

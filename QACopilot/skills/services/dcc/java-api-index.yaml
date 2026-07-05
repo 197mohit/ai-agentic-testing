@@ -1,0 +1,51 @@
+service: dcc
+
+entries:
+  - java_class: DynamicCurrencyConversionPage
+    package: com.paytm.pages
+    method_name: selectCurrencyAndValidateConvenienceFee
+    signature: "void selectCurrencyAndValidateConvenienceFee(String currency)"
+    description: "Select currency on DCC page ('USD' or 'INR') and validate displayed convenience fee"
+    compile_success_weight: 1.0
+
+  - java_class: DynamicCurrencyConversionBankPage
+    package: com.paytm.pages
+    method_name: clickSuccessButton
+    signature: "void clickSuccessButton()"
+    description: "Simulate bank success on DCC bank redirect page"
+    compile_success_weight: 1.0
+
+  - java_class: CloseOrderAPI
+    package: com.paytm.api
+    method_name: execute
+    signature: "Response execute()"
+    description: "Execute CloseOrder API. Use CloseOrderDTO with isForceClose=true to force-close a DCC order"
+    compile_success_weight: 1.0
+
+  - java_class: CloseOrderDTO
+    package: com.paytm.dto.CloseOrder
+    method_name: setBody
+    signature: "void setBody(Body body)"
+    description: "Set body on CloseOrderDTO. Body requires: mid, orderId, isForceClose=true"
+    compile_success_weight: 1.0
+
+  - java_class: LogsValidationHelper
+    package: com.paytm.apphelpers
+    method_name: getLogsOnServer
+    signature: "static String getLogsOnServer(ServerConfigProvider.SERVICE service, String grepcmd)"
+    description: "Grep pgproxy-notification.log on server. Use for DCC log checks (not verifyLogsOnPod)"
+    compile_success_weight: 1.0
+
+  - java_class: NativeHelpers
+    package: com.paytm.apphelpers
+    method_name: submitJsonFormInBrowser
+    signature: "static void submitJsonFormInBrowser(String responseJson)"
+    description: "Submit ProcessTxnV1 JSON form response in browser — mandatory before DCC page interaction"
+    compile_success_weight: 1.0
+
+  - java_class: TxnStatus
+    package: com.paytm.api
+    method_name: validateGatewayName
+    signature: "TxnStatus validateGatewayName(String gatewayName)"
+    description: "Validate gateway name in TxnStatus response. DCC always uses 'IICP'"
+    compile_success_weight: 1.0

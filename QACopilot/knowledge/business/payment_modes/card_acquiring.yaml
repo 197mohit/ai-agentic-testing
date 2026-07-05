@@ -1,0 +1,85 @@
+_meta:
+  domain: card_acquiring
+  description: Credit Card and Debit Card payment invariants — mandatory assertion obligations
+  payment_modes: [CC, DC, EMI]
+  match_keywords: [emi, credit card, debit card, " cc ", " dc ", bajaj, cardless, subvention]
+  source: GT-005 + GT-006 + GT-038 + GT-039 + knowledge/providers/hdfc.yaml + knowledge/framework/assertion_patterns.yaml
+  status: approved
+  written_by: Claude (derived from approved golden tests)
+  reviewed_by: ""
+
+invariants:
+  - id: CA-INV-001
+    rule: STATUS must equal TXN_SUCCESS on successful payment
+    assert_method: validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString())
+    priority: P0
+    source: GT-005, GT-038, GT-039
+
+  - id: CA-INV-002
+    rule: TXNID must be non-empty
+    assert_method: validateTxnId(ValidationType.NON_EMPTY)
+    priority: P0
+    source: GT-005, GT-038, GT-039
+
+  - id: CA-INV-003
+    rule: BANKTXNID must be non-empty
+    assert_method: validateBankTxnId(ValidationType.NON_EMPTY)
+    priority: P0
+    source: GT-005, GT-038, GT-039
+
+  - id: CA-INV-004
+    rule: CHECKSUM must be validated against merchant key — never skip
+    assert_method: validateCheckSum(MerchantType.<X>.getKey())
+    priority: P0
+    source: GT-005, GT-038, GT-039
+    note: Replace <X> with the actual MerchantType used in the test
+
+  - id: CA-INV-005
+    rule: validateGatewayName is mandatory — provider-specific constant required
+    assert_method: validateGatewayName(Gateway.<PROVIDER>.toString())
+    priority: P0
+    source: GT-005, knowledge/providers/hdfc.yaml HDFC-Q-001
+
+  - id: CA-INV-006
+    rule: validateBankName is mandatory — must be asserted together with validateGatewayName
+    assert_method: validateBankName(Bank.<PROVIDER>.toString())
+    priority: P0
+    source: GT-005, knowledge/providers/hdfc.yaml HDFC-Q-001
+    note: Asserting only one of the two (gateway or bank) is insufficient
+
+  - id: CA-INV-007
+    rule: validateResponsePageParameters — all standard params must be present
+    assert_method: validateResponsePageParameters()
+    priority: P1
+    source: GT-005, GT-038, GT-039
+
+  - id: CA-INV-008
+    rule: CURRENCY must equal INR
+    assert_method: validateCurrency("INR")
+    priority: P1
+    source: GT-005, GT-038, GT-039
+
+  - id: CA-INV-009
+    rule: MID must match the MID used during order creation
+    assert_method: validateMid(orderDTO.getMID())
+    priority: P1
+    source: GT-005, GT-038
+
+  - id: CA-INV-010
+    rule: ORDERID must match the order ID used during order creation
+    assert_method: validateOrderId(orderDTO.getORDER_ID())
+    priority: P1
+    source: GT-005, GT-038
+
+test_obligations:
+  to_claim_full_coverage:
+    - "Assert STATUS + TXNID + BANKTXNID"
+    - "Assert CHECKSUM against merchant key"
+    - "Assert GATEWAYNAME + BANKNAME (both — never just one)"
+    - "Assert CURRENCY == INR"
+    - "Assert MID and ORDERID match order"
+    - "Assert validateResponsePageParameters()"
+  common_missing_assertions:
+    - "CHECKSUM skipped — causes silent security gap"
+    - "BANKNAME asserted but GATEWAYNAME missing (or vice versa)"
+    - "responsePageParameters not validated"

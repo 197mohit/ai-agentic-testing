@@ -1,0 +1,33 @@
+golden_id: GT-043
+rank: 43
+class: scripts.Native.ProcessTransactionTests
+method: verifyUpdateTxnApiTxnAmountDecreased
+domain: General/Misc
+scenario_type: positive
+lifecycle_steps:
+- Initialize a transaction for NATIVE_HYBRID merchant with amount 20.00 and obtain
+  txnToken
+- Compute a reduced amount (original minus 10.00) and update the TxnAmount in the
+  DTO
+- Build UpdateTransactionDTO with the decreased amount, preserving extendInfo, goods,
+  and shippingInfo from the original init body, then execute UpdateTransaction API
+- Validate FetchPayInstrument for the txnToken with CREDIT_CARD and verify instrument
+  availability
+- Create native order via checkoutPage using CREDIT_CARD payment method
+- Wait for ResponsePage to load and assert bankTxnId is NON_EMPTY
+mandatory_assertions:
+- bankTxnId must be NON_EMPTY on the ResponsePage after payment
+- FetchPayInstrument must succeed for CREDIT_CARD instrument before checkout
+- InitTxn must return a valid txnToken (validated by NativeHelpers.Validate_InitTxn)
+api_classes_used:
+- InitTxnDTO
+- UpdateTransactionDTO
+- UpdateTransaction
+- OrderFactory.Native
+- NativeHelpers
+merchant_type: NATIVE_HYBRID
+key_insight: The UpdateTransaction API must explicitly permit a downward amount adjustment
+  (not just modification) before the checkout session is started — this test isolates
+  the decrease direction specifically, implying the API may apply different validation
+  rules for amount increases versus decreases.
+extracted_on: 2026-06-06

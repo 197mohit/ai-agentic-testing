@@ -1,0 +1,48 @@
+# java-api-index.yaml — merchant-status
+# All paths relative to pgp_automation/src/main/java (or autumn_classes root).
+
+# Service-specific API wrapper classes
+api_classes:
+  - com/paytm/api/GetPaymentStatus.java
+  - com/paytm/api/TxnStatus.java
+  - com/paytm/api/OrderStatusV2API.java
+
+# Service-specific DTO / request classes
+dto_classes:
+  - com/paytm/dto/GetPaymentStatusRequest/GetPaymentStatusDTO.java
+  - com/paytm/dto/OrderStatusV2/OrderStatusV2DTO.java
+  - com/paytm/dto/OrderStatusV2/Head.java
+  - com/paytm/dto/OrderStatusV2/Body.java
+
+# Service-specific helper classes
+helper_classes: []
+
+# Shared framework classes (needed by all services)
+shared_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Autumn framework base classes
+# (relative to autumn/autumn/src/main/java)
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+minimal:
+  api_classes:
+    - com/paytm/api/GetPaymentStatus.java
+    - com/paytm/api/TxnStatus.java
+  dto_classes:
+    - com/paytm/dto/GetPaymentStatusRequest/GetPaymentStatusDTO.java
+  helper_classes: []
+  shared_classes:
+    - com/paytm/dto/OrderDTO.java
+    - com/paytm/dto/OrderFactory.java
+    - com/paytm/appconstants/Constants.java
+    - com/paytm/LocalConfig.java
+  autumn_classes: []

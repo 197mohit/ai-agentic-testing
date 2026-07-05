@@ -1,0 +1,35 @@
+# business_scenarios.yaml
+#
+# Business scenarios are industry-specific requestType values passed to InitTxnDTO.
+# They are NOT services or general business flows — they represent vertical-specific
+# checkout behaviour triggered by `.setRequestType("NATIVE_ST")` etc.
+#
+# The pipeline uses this when a Jira ticket's component matches a scenario key.
+
+business_scenarios:
+
+  native-st:
+    jira_component: Native ST
+    skill_key: native-st
+    source_repo: pgp_automation
+    local_path: ~/pg_automation/pgp_automation
+    base_branch: master
+    request_type: NATIVE_ST
+    description: >
+      Stock Trading native checkout scenario. requestType="NATIVE_ST" in InitTxnDTO.
+      Non-logged-in flow only. Merchant: STOCK_TRADE.
+      Tests: scripts.Native.NativeStock, scripts.flows.LinkBasedPaymentNativeSTTest.
+
+  native-mf:
+    jira_component: Native MF
+    skill_key: native-mf
+    source_repo: pgp_automation
+    local_path: ~/pg_automation/pgp_automation
+    base_branch: master
+    request_type: NATIVE_MF
+    description: >
+      Mutual Fund native checkout scenario. requestType="NATIVE_MF" in InitTxnDTO.
+      AGG+child split settlement via SplitSettlementInfo (AMOUNT or PERCENTAGE method).
+      Merchants: ONLINE_SETTLEMENT (child), ONLINE_SETTLEMENT_AGG (aggregator).
+      Tests: scripts.Native.NativeMF, scripts.UPISubsMandate.UPINativeMFSIPTests,
+             scripts.flows.LinkBasedPaymentNativeMFTest.

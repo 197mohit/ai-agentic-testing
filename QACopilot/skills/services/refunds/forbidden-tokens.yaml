@@ -1,0 +1,78 @@
+# forbidden-tokens.yaml — refunds
+
+forbidden:
+
+  - id: REFUND_MISSING_PREREQUISITE
+    token: "initiateRefundRequest"
+    except_if_also_present: "validateRefundAllowedWithChecksum"
+    reason: >
+      Every refund test must call validateRefundAllowedWithChecksum before initiating.
+      Without it, refund silently fails if merchant not configured → confusing assertion.
+    message: >
+      Refund test mein validateRefundAllowedWithChecksum() prerequisite block mein call karo.
+    fix: |
+      // WRONG: no prerequisite
+      initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, "");
+
+      // CORRECT:
+      prerequisite: { PGPHelpers.validateRefundAllowedWithChecksum(MerchantType.PGOnly_PG2_Refund.getId()); }
+      // then test body
+      initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, "");
+
+  - id: ASYNC_REFUND_MISSING_PREREQUISITE
+    token: "initiateAsyncRefund"
+    except_if_also_present: "validateRefundAllowedWithChecksum"
+    reason: >
+      Async refund also requires validateRefundAllowedWithChecksum prerequisite.
+    message: >
+      initiateAsyncRefund se pehle validateRefundAllowedWithChecksum call karo.
+    fix: |
+      // CORRECT:
+      prerequisite: { PGPHelpers.validateRefundAllowedWithChecksum(mid); }
+      PGPHelpers.initiateAsyncRefund(mid, merchantKey, orderId, orderId, txnId, txnAmount, "REFUND", "", null);
+
+  - id: WALLET_REFUND_MISSING_CONFIRMATION
+    token: "initiateRefundRequest"
+    apply_if_also_present: "WalletOnly"
+    except_if_also_present: "WalletPaymentConfirmation"
+    reason: >
+      WalletOnly refund requires WalletPaymentConfirmation before initiation.
+      Without it, refund fails with wallet state error.
+    message: >
+      WalletOnly refund mein WalletPaymentConfirmation.confirmation(txnId) pehle call karo.
+    fix: |
+      // WRONG:
+      initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, "");
+
+      // CORRECT:
+      WalletPaymentConfirmation paymentConfirmations = new WalletPaymentConfirmation()
+          .confirmation(txnStatus.txnStatusResponse.TXNID);
+      paymentConfirmations.execute().jsonPath();
+      initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, "");
+
+  - id: REFUND_NULL_POST_CONV_FLAG
+    token: "initiateRefundRequest"
+    apply_if_also_present: ", null)"
+    reason: >
+      postConvFlag must be "" (empty string), never null. null causes NPE in checksum computation.
+    message: >
+      postConvFlag ko "" (empty string) pass karo, null nahi.
+    fix: |
+      // WRONG:
+      initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, null);
+
+      // CORRECT:
+      initiateRefundRequest(mid, merchantKey, orderId, orderId, txnAmount, txnId, "");
+
+  - id: REFUND_BEFORE_TXN_SUCCESS
+    token: "initiateRefundRequest"
+    apply_if_also_present: "TXN_FAILURE"
+    reason: >
+      Refunding a failed transaction returns "Invalid refund request. Kindly retry once
+      original order is successful." Always ensure transaction is TXN_SUCCESS first.
+    message: >
+      Failed transaction pe refund mat karo — pehle TXN_SUCCESS validate karo.
+    fix: |
+      // CORRECT: always validate success before refund
+      txnStatus.validateSuccessResponse().AssertAll();
+      initiateRefundRequest(...);

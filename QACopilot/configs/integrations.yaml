@@ -1,0 +1,64 @@
+jira:
+  url: https://paytmpayments.atlassian.net
+
+git:
+  # Where Bitbucket service repos are cloned (never inside QACopilot).
+  # New affordability/settlement services use explicit local_path under
+  # ~/Downloads/BitBucket/Application/ in services.yaml.
+  checkout_root: ~/pgRepos
+
+# Absolute path to the default automation repo (legacy pgp_automation module).
+# Prefer configs/automation_repos.yaml + services.yaml → automation_repo for multi-repo setups.
+# Overridden by PGP_AUTOMATION_ROOT for the default repo only.
+pgp_automation:
+  root: ~/pg_automation/pgp_automation
+  base_branch: upipsp_auto_branch
+
+# Optional: Paytm automation monorepo root (PROJECT_CONTEXT, AllureAIAnalyzer, etc.).
+# Overridden by PG_AUTOMATION_MONOREPO_ROOT. If unset, QACopilot runs fully standalone
+# using configs/pgp-automation.mdc and QACopilot/PROJECT_CONTEXT.md for LLM context.
+# monorepo:
+#   root: ~/pg_automation
+
+bitbucket:
+  provider: bitbucket
+
+# PR-First Change Analysis Strategy — confidence thresholds.
+# Tune based on observed source distribution in outputs/metrics.csv.
+#   pr_analysis_threshold: score >= this → use PR data only, skip git diff (default 0.65)
+#   hybrid_threshold:      score >= this → merge PR + git diff (default 0.40)
+# Below hybrid_threshold → pure git diff path.
+pr_first:
+  pr_analysis_threshold: 0.65
+  hybrid_threshold: 0.40
+
+allure:
+  # AllureAIAnalyzer checkout (overridden by ALLURE_ANALYZER_ROOT)
+  # analyzer_root: ~/pg_automation/AllureAIAnalyzer
+  reports_dir: ~/pg_automation/AllureAIAnalyzer/allure_ai_reports
+
+# TA (Test Design) doc generation — Confluence page created via staging API.
+# Invoked after Jira validation; failure is non-fatal (pipeline continues).
+ta_doc:
+  enabled: true
+  url: https://pgp-staging.paytmpayments.in/v1/ta/generate
+  confluence_path: https://paytmpayments.atlassian.net/wiki/spaces/PG2/
+  post_jira_comment: true
+  timeout_seconds: 120
+
+# Skip writing test cases into the automation repo for selected Jira components.
+# TA doc generation still runs. Deploy + base sanity regression still run (see component_sanity_suites).
+# Case-insensitive match on Jira component name.
+automation_scaffold:
+  skip_test_generation_enabled: true
+  skip_components:
+    - Coft
+    - Settlement
+    - Accounting
+  # Fallback Jenkins SuiteFileName when service has no automation_sanity_suite
+  default_sanity_suite: sanity.xml
+  # Per Jira component sanity suite (case-insensitive keys)
+  component_sanity_suites:
+    Coft: COFT-Sanity.xml
+    Settlement: smokeSettlement.xml
+    Accounting: smokeSettlement.xml

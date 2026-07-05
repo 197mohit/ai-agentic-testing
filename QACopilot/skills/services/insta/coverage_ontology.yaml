@@ -1,0 +1,100 @@
+# Coverage Ontology — insta (instaproxy)
+#
+# Semantic test coverage dimensions.
+# Behavior-based tracking — file-based nahi.
+
+version: "1.0"
+service: insta
+
+dimensions:
+  api_surface:
+    values:
+      UPICreateOrder:           { priority: P0 }
+      ReqVal:                   { priority: P1 }
+      BankResponseServicePPSL:  { priority: P0 }
+      BankResponseServiceGeneric: { priority: P0 }
+      WithdrawRequest:          { priority: P1 }
+      WithdrawStatus:           { priority: P1 }
+      InstaproxyUpiPayment:     { priority: P1 }
+
+  payment_mode:
+    values:
+      UPI:  { priority: P0 }
+      NB:   { priority: P0 }
+      CC:   { priority: P1 }
+
+  scenario:
+    values:
+      success:             { priority: P0 }
+      invalid_paymentmode: { priority: P1 }
+      encryption_missing:  { priority: P1, note: "UPICreateOrder plaintext = 500" }
+      invalid_vpa:         { priority: P1, note: "ReqVal negative case" }
+      callback_duplicate:  { priority: P2 }
+      bank_timeout:        { priority: P2 }
+
+  nb_bank:
+    values:
+      ICICI:   { priority: P0 }
+      HDFC:    { priority: P1 }
+      SBI:     { priority: P1 }
+      GENERIC: { priority: P1 }
+
+  qc_flow:
+    values:
+      registration:                    { priority: P0, note: "QC=Y REG=N first-time registration" }
+      registration_failure_no_fedid:   { priority: P0, note: "QCSTATUS=N → FEDID+TOKEN absent in response" }
+      subsequent_bank:                 { priority: P0, note: "REG=Y OTP on bank page — happy path" }
+      subsequent_bank_silent_fallback: { priority: P0, note: "Invalid FEDID/disabled QC → SILENT fallback to normal NB, no error" }
+      subsequent_merchant_qco:         { priority: P1, note: "MD=QCO OTP generation → TRANID in response" }
+      subsequent_merchant_qcp:         { priority: P1, note: "MD=QCP OTP validation + payment → BID in response" }
+      merchant_page_explicit_error:    { priority: P0, note: "QC disabled/invalid on merchant page → EXPLICIT error (not silent)" }
+      failure:                         { priority: P0, note: "QCSTATUS=N in response" }
+      tranid_state_dependency:         { priority: P1, note: "QCP TRANID must come from QCO response — wrong TRANID = FAILED" }
+      verify_url_called:               { priority: P0, note: "MD=V + QC=Y called after every QC txn" }
+      verify_qcstatus_n_no_fedid:      { priority: P0, note: "QCSTATUS=N in verify → FEDID absent" }
+      spid_missing_fallback_bank:      { priority: P0, note: "Missing SPID: bank page = silent fallback" }
+      spid_missing_error_merchant:     { priority: P0, note: "Missing SPID: merchant page = explicit error" }
+
+  log_assertion:
+    values:
+      udf3_flag_on:      { priority: P1, note: "udf3 ABSENT in logs" }
+      udf3_flag_off:     { priority: P1, note: "udf3 PRESENT in logs" }
+      fedid_not_leaked:  { priority: P0, note: "Security: FEDID must NOT appear in any log — P0, not P1" }
+      token_not_leaked:  { priority: P1, note: "Security: TOKEN must not appear in logs" }
+      prn_present:       { priority: P1, note: "PRN=orderId& in logs" }
+
+coverage_rules:
+
+  - name: "BankResponseService minimum coverage"
+    trigger: "BankResponseService ya callback mention ho"
+    minimum_required:
+      - "insta:BankResponseService:CC:success"
+      - "insta:BankResponseService:UPI:success"
+      - "insta:BankResponseService:NB:success"
+      - "insta:BankResponseService:invalid_paymentmode:failure"
+    note: "Teeno payment modes ZAROOR cover karo — sirf CC test insufficient hai"
+
+  - name: "ICICI NB QC minimum coverage"
+    trigger: >
+      QC ya QuickCheckout ya FEDID ya QCSTATUS ya ICICI NB ya
+      netbanking ya instaproxy ya SPID ya REG_REGISTRATION ya
+      QCO ya QCP ya TRANID mention ho
+    minimum_required:
+      # Registration
+      - "insta:qc_flow:registration:success"
+      - "insta:qc_flow:registration_failure_no_fedid"
+      # Fallback asymmetry — MOST CRITICAL, commonly missed
+      - "insta:qc_flow:subsequent_bank_silent_fallback"
+      - "insta:qc_flow:merchant_page_explicit_error"
+      # Security
+      - "insta:log_assertion:fedid_not_leaked"
+      # Verification
+      - "insta:qc_flow:verify_url_called"
+      - "insta:qc_flow:verify_qcstatus_n_no_fedid"
+      # SPID per mode
+      - "insta:qc_flow:spid_missing_fallback_bank"
+      - "insta:qc_flow:spid_missing_error_merchant"
+    critical_note: >
+      'subsequent_bank_silent_fallback' aur 'merchant_page_explicit_error' ek PAIR hain.
+      Dono ek saath test karo — ek side test karna insufficient hai.
+    domain_layer: "skills/business/netbanking/icici_qc/ — deeper rules wahan hain"

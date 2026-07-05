@@ -1,0 +1,343 @@
+# Coverage Ontology — Card Acquiring Domain
+#
+# Dimensional coverage model. Agents yeh check karte hain ki proposed test plan
+# kis coverage dimension ko miss kar raha hai.
+#
+# "Coverage rules" section: specific triggers pe minimum required scenarios batata hai.
+#
+# Runtime usage:
+#   QAPlanAgent: test plan banate waqt coverage gaps identify karne ke liye
+#   ContextTestAgent: coverage dimension intersection compute karne ke liye
+#
+# Retrieval keys: coverage, ontology, test coverage, coverage gap, dimensions
+
+domain: card_acquiring
+artifact: coverage_ontology
+version: "1.0"
+retrieval_keys:
+  - coverage
+  - ontology
+  - test coverage
+  - coverage gap
+  - coverage dimension
+  - scenario matrix
+
+# ─────────────────────────────────────────────────────────────
+# Coverage dimensions
+# ─────────────────────────────────────────────────────────────
+
+dimensions:
+
+  # ── Forward Transaction ──────────────────────────────────────────────────
+
+  forward_transaction:
+    happy_path_success:
+      priority: P0
+      description: "S2S ESN match + amount match + bank success code → SUCCESS"
+
+    s2s_esn_mismatch:
+      priority: P0
+      description: "S2S returns different ESN → PENDING"
+      see: s2s_verification.yaml#S2S-01
+
+    s2s_amount_mismatch:
+      priority: P0
+      description: "S2S returns different amount on success → PENDING"
+      see: s2s_verification.yaml#S2S-02
+
+    bank_form_timeout_failed:
+      priority: P0
+      description: "Bank Form call timeout → FAILED (not PENDING)"
+      see: timeout_behavior.yaml#TO-01
+
+    auth_timeout_pending:
+      priority: P0
+      description: "Auth call timeout → PENDING (not FAILED)"
+      see: timeout_behavior.yaml#TO-02
+
+    auth_exception_pending:
+      priority: P0
+      description: "Auth call exception → PENDING"
+
+    status_query_resolves_pending:
+      priority: P0
+      description: "PENDING txn → Status Query → SUCCESS or FAILURE"
+      see: pending_state_rules.yaml
+
+    bank_decline_failure:
+      priority: P0
+      description: "Bank explicit decline code → FAILURE"
+      see: error_code_rules.yaml#EC-03
+
+    unknown_bank_code_pending:
+      priority: P0
+      description: "Unmapped bank response code → PENDING"
+      see: error_code_rules.yaml#EC-04
+
+    no_rrn_received:
+      priority: P1
+      description: "Bank Transaction ID / RRN absent → flag / raise to bank"
+      see: payment_invariants.yaml#PI-04
+
+    scheme_routing_correctness:
+      priority: P1
+      description: "Card scheme routes to correct gateway only"
+      see: payment_invariants.yaml#PI-08
+
+    pre_auth_guard_unsupported_bank:
+      priority: P1
+      description: "Pre-Auth to SBI/BOB/Kotak → rejected/blocked"
+      see: payment_invariants.yaml#PI-07
+
+    cvv_less_on_supported_gateway:
+      priority: P2
+      description: "CVV-less saved card succeeds on supported gateways"
+      see: transaction_lifecycle.yaml#TL-03
+
+  # ── Refund ───────────────────────────────────────────────────────────────
+
+  refund:
+    full_refund_success:
+      priority: P0
+      description: "Full amount refund → SUCCESS"
+
+    refund_exceeds_order_fails:
+      priority: P0
+      description: "Refund amount > order value → FAIL"
+      see: refund_invariants.yaml#RI-04
+
+    cumulative_refund_exceeds_fails:
+      priority: P0
+      description: "Sum of partial refunds > order → second refund FAILS"
+      see: refund_invariants.yaml#RI-05
+
+    double_refund_on_status_check:
+      priority: P0
+      description: "Refund status check must not trigger duplicate refund"
+      see: refund_invariants.yaml#RI-06
+
+    partial_refund_correct_amount:
+      priority: P0
+      description: "Partial refund request body has partial amount (not order total)"
+      see: refund_invariants.yaml#RI-07
+
+    partial_refund_s2s_validates_partial:
+      priority: P0
+      description: "S2S validates partial amount, not full amount"
+      see: refund_invariants.yaml#RI-02
+
+    refund_s2s_esn_mismatch_pending:
+      priority: P0
+      description: "Refund S2S ESN mismatch → PENDING"
+      see: refund_invariants.yaml#RI-01
+
+    refund_s2s_amount_mismatch_pending:
+      priority: P0
+      description: "Refund S2S amount mismatch → PENDING"
+      see: refund_invariants.yaml#RI-01
+
+    refund_non_success_parks_pending:
+      priority: P0
+      description: "Non-explicit-success refund response → PENDING (not FAILED)"
+      see: refund_invariants.yaml#RI-03
+
+    refund_timeout_pending:
+      priority: P1
+      description: "Refund call timeout → PENDING"
+      see: timeout_behavior.yaml#TO-05
+
+    refund_only_after_confirmed_success:
+      priority: P1
+      description: "Refund on PENDING or FAILED txn → rejected"
+      see: refund_invariants.yaml#RI-09
+
+  # ── S2S Verification ─────────────────────────────────────────────────────
+
+  s2s:
+    esn_match_success:
+      priority: P0
+    esn_mismatch_parks_pending:
+      priority: P0
+    amount_match_on_success:
+      priority: P0
+    amount_mismatch_parks_pending:
+      priority: P0
+    s2s_timeout_parks_pending:
+      priority: P0
+    callback_tamper_caught_by_s2s:
+      priority: P0
+    partial_refund_amount_verified:
+      priority: P0
+
+  # ── Status Query ─────────────────────────────────────────────────────────
+
+  status_query:
+    resolves_pending_to_success:
+      priority: P0
+    resolves_pending_to_failure:
+      priority: P0
+    idempotent_on_multiple_calls:
+      priority: P1
+    timeout_stays_pending:
+      priority: P1
+    does_not_double_charge:
+      priority: P0
+
+  # ── Reconciliation ───────────────────────────────────────────────────────
+
+  reconciliation:
+    one_row_per_success_txn:
+      priority: P0
+      see: reconciliation_rules.yaml#RC-02
+    one_row_per_success_refund:
+      priority: P0
+      see: reconciliation_rules.yaml#RC-03
+    bank_mis_no_orphan_txns:
+      priority: P0
+      see: reconciliation_rules.yaml#RC-04
+    pg_success_in_bank_mis:
+      priority: P0
+      see: reconciliation_rules.yaml#RC-05
+    rapid_recon_setup:
+      priority: P0
+      see: reconciliation_rules.yaml#RC-06
+
+  # ── Rollout ──────────────────────────────────────────────────────────────
+
+  rollout:
+    phase_1_all_checks_on_production:
+      priority: P0
+      see: rollout_rules.yaml#phase_1
+    phase_2_recon_5_of_7_days:
+      priority: P0
+      see: rollout_rules.yaml#phase_2
+    finance_sign_off_before_100pct:
+      priority: P0
+      see: rollout_rules.yaml#phase_3
+
+  # ── Callback ─────────────────────────────────────────────────────────────
+
+  callback:
+    tampered_amount_caught:
+      priority: P0
+      see: callback_validation.yaml#CB-02
+    tampered_esn_caught:
+      priority: P0
+      see: callback_validation.yaml#CB-03
+    success_callback_not_trusted:
+      priority: P0
+      see: callback_validation.yaml#CB-01
+    missing_callback_resolved:
+      priority: P1
+      see: callback_validation.yaml#CB-05
+    duplicate_callback_idempotent:
+      priority: P1
+      see: callback_validation.yaml#CB-06
+
+  # ── Error Mapping ─────────────────────────────────────────────────────────
+
+  error_mapping:
+    success_code_maps_success:
+      priority: P0
+    failure_code_maps_failure:
+      priority: P0
+    unknown_code_parks_pending:
+      priority: P0
+    every_bank_code_mapped:
+      priority: P0
+    timeout_routes_per_call_type:
+      priority: P0
+
+  # ── Pending State ─────────────────────────────────────────────────────────
+
+  pending_state:
+    s2s_failure_creates_pending:
+      priority: P0
+    auth_timeout_creates_pending:
+      priority: P0
+    bank_form_timeout_creates_failed:
+      priority: P0
+      note: "Special case — FAILED not PENDING"
+    pending_resolved_by_status_query:
+      priority: P0
+    refund_timeout_creates_pending:
+      priority: P0
+
+# ─────────────────────────────────────────────────────────────
+# Coverage rules — minimum required per trigger
+# ─────────────────────────────────────────────────────────────
+
+coverage_rules:
+
+  - name: "Minimum for any card acquirer Jira"
+    trigger: "Any Jira mentioning card payment, acquiring, gateway"
+    minimum_required:
+      - forward_transaction.happy_path_success
+      - forward_transaction.s2s_esn_mismatch
+      - forward_transaction.auth_timeout_pending
+      - forward_transaction.bank_form_timeout_failed
+      - refund.refund_exceeds_order_fails
+      - refund.cumulative_refund_exceeds_fails
+      - refund.double_refund_on_status_check
+      - s2s.esn_match_success
+      - s2s.amount_match_on_success
+
+  - name: "New integration checklist"
+    trigger: "Jira mentions new integration, new acquirer, new bank"
+    minimum_required:
+      - All above minimum
+      - error_mapping.every_bank_code_mapped
+      - error_mapping.unknown_code_parks_pending
+      - reconciliation.one_row_per_success_txn
+      - reconciliation.one_row_per_success_refund
+      - rollout.phase_1_all_checks_on_production
+
+  - name: "Refund-specific Jira"
+    trigger: "Jira mentions refund, partial refund, refund API"
+    minimum_required:
+      - refund.full_refund_success
+      - refund.refund_exceeds_order_fails
+      - refund.cumulative_refund_exceeds_fails
+      - refund.partial_refund_correct_amount
+      - refund.partial_refund_s2s_validates_partial
+      - refund.refund_s2s_esn_mismatch_pending
+      - refund.double_refund_on_status_check
+      - refund.refund_non_success_parks_pending
+
+  - name: "ICICI-specific Jira"
+    trigger: "Jira mentions ICICI, Fiserv, ICIA, ICCY"
+    minimum_required:
+      - forward_transaction.scheme_routing_correctness  # RuPay blocked
+      - forward_transaction.pre_auth_guard_unsupported_bank  # only ICCY/ICIA
+      - payment_invariants.icis_forbidden_in_routing
+    bank_specific: see bank_integration_risks.yaml#ICICI
+
+  - name: "HDFC-specific Jira"
+    trigger: "Jira mentions HDFC, HDFCADV, HDFCPAY, HDFI"
+    minimum_required:
+      - Diners scheme test (HDFC only)
+      - HDFCADV RuPay not routed
+    bank_specific: see bank_integration_risks.yaml#HDFC
+
+  - name: "AXIS-specific Jira"
+    trigger: "Jira mentions AXIS, AXWD, AXWB, AXIA"
+    minimum_required:
+      - AXWD routing guard (regular txn → not AXWD)
+      - AXIA RuPay not routed
+    bank_specific: see bank_integration_risks.yaml#AXIS
+
+  - name: "Pre-Auth Jira"
+    trigger: "Jira mentions Pre-Auth, PreAuth, pre-auth, hotel, car rental"
+    minimum_required:
+      - forward_transaction.pre_auth_guard_unsupported_bank
+      - Pre-Auth success on supported gateway (HDFC/AXIS/AMEX)
+      - Pre-Auth routed to SBI/BOB/Kotak → blocked
+    see: transaction_lifecycle.yaml#TL-02
+
+  - name: "Timeout/Exception handling Jira"
+    trigger: "Jira mentions timeout, exception, network failure, retry"
+    minimum_required:
+      - pending_state.bank_form_timeout_creates_failed
+      - pending_state.auth_timeout_creates_pending
+      - refund.refund_timeout_pending
+      - status_query.timeout_stays_pending

@@ -1,0 +1,23 @@
+# java-api-index.yaml — promo-web (promotions-client)
+# Paths relative to promotions-client/src/main/java
+
+api_classes: []
+
+helper_classes:
+  - com/paytm/promotions/requestList/PromotionsRequestList.java
+  - com/paytm/promotions/model/uri/ServiceUri.java
+
+dto_classes:
+  - com/paytm/promotions/model/type/promolookup/ScratchcardSummaryRequest.java
+  - com/paytm/promotions/model/type/widgetServ/WidgetRequest.java
+  - com/paytm/promotions/model/type/widgetAdmin/UpdateBannerRequest.java
+
+shared_classes:
+  - com/paytm/promotions/model/contants/PromotionsGenericRequest.java
+
+autumn_classes: []
+
+minimal:
+  helper_classes:
+    - com/paytm/promotions/requestList/PromotionsRequestList.java
+    - com/paytm/promotions/model/uri/ServiceUri.java

@@ -1,0 +1,43 @@
+# Service repo context index for instaproxy (service key: insta).
+# Paths are relative to the service repo root (~pgRepos/instaproxy).
+#
+# These files are ALWAYS loaded into scaffold (Phase 6) context regardless of diff.
+# They give the LLM stable knowledge even when the file wasn't modified this sprint:
+#   - enum values  (PaymentMode.CC, ResultInfo.SUCCESS, TransType.REFUND …)
+#   - constants    (SUCCESS="S", FAIL="F", transfer type strings …)
+#   - field names  (for assertion writing)
+#
+# FILE SELECTION RULES:
+#   ✅ Small enum/constant files  → loaded as raw content (enum values fully visible)
+#   ✅ Medium constant classes    → signature extraction, first 1500 chars
+#   ❌ Avoid Lombok @Data classes → private fields invisible after signature extraction
+#   ❌ Avoid large service files  → 78K+ chars → only 8-11% fits in 1500-char cap
+#
+# BUDGET: 8000 chars total, 1500 chars per file (small files use raw, all values visible)
+# HOW TO MAINTAIN: add/remove as the service's core API surface evolves.
+
+key_files:
+  # ── Enums (small, raw content used → all enum values visible to LLM) ────────
+
+  # PaymentMode: CC, DC, NB, UPI, EMI, P2B, WALLET, BNPL, … (1002 chars)
+  - instaproxy-core/src/main/java/com/paytm/pgplus/instaproxy/util/enums/PaymentMode.java
+
+  # ResultInfo: SUCCESS("001"), FAIL("009"), SYSTEM_ERROR("010") (1058 chars)
+  - instaproxy-core/src/main/java/com/paytm/pgplus/instaproxy/util/enums/ResultInfo.java
+
+  # TransType: REFUND, PAYMENT, AUTH, PRE_AUTH, CAPTURE, RELEASE (401 chars)
+  - instaproxy-core/src/main/java/com/paytm/pgplus/instaproxy/util/enums/TransType.java
+
+  # BankAbbr: HDFC, ICICI (ICIE), CITI, AMEX, BAJAJFN … bank codes (985 chars)
+  - instaproxy-core/src/main/java/com/paytm/pgplus/instaproxy/util/enums/BankAbbr.java
+
+  # AckResultInfo: SUCCESS, ACCEPTED_SUCCESS, PARAM_ILLEGAL, SYSTEM_ERROR … (2076 chars)
+  - instaproxy-core/src/main/java/com/paytm/pgplus/instaproxy/util/enums/AckResultInfo.java
+
+  # ── Constants (medium size, signature extraction → first 1500 chars) ─────────
+
+  # InstaproxyConstant: SUCCESS="S", FAIL="F", PENDING="U", transfer types, MIDs
+  - instaproxy-core/src/main/java/com/paytm/pgplus/instaproxy/constant/InstaproxyConstant.java
+
+  # AOAConstants: AOA_FORMATTER_OUTPUT, DIRECT_KEY_AOA, AOA_PAY_ON_BANK (292 chars)
+  - instaproxy-core/src/main/java/com/paytm/pgplus/instaproxy/constant/AOAConstants.java

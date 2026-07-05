@@ -1,0 +1,26 @@
+# java-api-index.yaml — promo (promotions-automation-suite)
+# Paths relative to promotions-automation-suite/src/main/java
+
+api_classes: []
+
+helper_classes:
+  - com/paytm/promotionsAutomationSuite/testBase/TestBase.java
+  - com/paytm/promotionsAutomationSuite/utils/dbhelper/PromoDBHelper.java
+  - com/paytm/promotionsAutomationSuite/utils/JWTUtils.java
+  - com/paytm/promotionsAutomationSuite/utils/JSONOperations.java
+  - com/paytm/promotionsAutomationSuite/utils/validatecomparator/CompareValidateResponseV4.java
+
+dto_classes: []
+
+shared_classes:
+  - com/paytm/promotionsAutomationSuite/utils/StringConstants.java
+  - com/paytm/promotionsAutomationSuite/utils/DBConnection.java
+
+autumn_classes: []
+
+minimal:
+  helper_classes:
+    - com/paytm/promotionsAutomationSuite/testBase/TestBase.java
+    - com/paytm/promotionsAutomationSuite/utils/dbhelper/PromoDBHelper.java
+  shared_classes:
+    - com/paytm/promotionsAutomationSuite/utils/JWTUtils.java

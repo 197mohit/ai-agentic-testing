@@ -1,0 +1,155 @@
+# Regression Priority — Card Acquiring Domain
+#
+# Tiered regression strategy. Tier 0 har deployment pe chalti hai.
+# Tier badh sakti hai deployment scope ke saath.
+#
+# Runtime usage:
+#   QAPlanAgent: test plan mein priority assign karne ke liye
+#   ContextTestAgent: deployment type identify karke applicable tier load karne ke liye
+#
+# Retrieval keys: regression, regression priority, smoke, tier, deployment
+
+domain: card_acquiring
+artifact: regression_priority
+version: "1.0"
+retrieval_keys:
+  - regression
+  - regression priority
+  - regression suite
+  - smoke
+  - deployment
+  - tier
+  - release regression
+
+# ─────────────────────────────────────────────────────────────
+# Tier 0 — Always run
+# ─────────────────────────────────────────────────────────────
+
+tier_0:
+  name: always_run
+  description: >
+    Har deployment pe mandatory — card acquiring ke liye kisi bhi change ke saath.
+    Yeh fail hone par deployment block hona chahiye.
+  scenarios:
+    s2s_validation:
+      - S2S ESN validation — forward txn (match + mismatch)
+      - S2S amount validation — forward txn success (match + mismatch)
+      - S2S ESN validation — refund (match + mismatch)
+      - S2S amount validation — refund (match + mismatch)
+    timeout_routing:
+      - Bank Form timeout → FAILED
+      - Auth call timeout → PENDING
+    refund_boundaries:
+      - Refund > order value → FAIL
+      - Cumulative refund > order value → second FAIL
+      - Double refund on status check → no duplicate
+    state_machine:
+      - Pending txn resolves via Status Query (success path)
+      - Pending txn resolves via Status Query (failure path)
+    callback_security:
+      - Tampered callback amount → S2S catches → PENDING
+  see_also:
+    - payment_invariants.yaml (PI-01 to PI-06)
+    - refund_invariants.yaml (RI-01 to RI-06)
+    - s2s_verification.yaml
+    - timeout_behavior.yaml
+
+# ─────────────────────────────────────────────────────────────
+# Tier 1 — Gateway/routing change
+# ─────────────────────────────────────────────────────────────
+
+tier_1:
+  name: gateway_change
+  trigger: >
+    Koi bhi gateway routing change, error code mapping update,
+    ya gateway-level config change.
+  scenarios:
+    error_codes:
+      - Each bank error code individually (success → SUCCESS, decline → FAILURE, unknown → PENDING)
+      - Unmapped code → PENDING (not SUCCESS)
+    scheme_routing:
+      - Visa card routes to Visa-supported gateway
+      - MC card routes to MC-supported gateway
+      - RuPay card routes to RuPay-LIVE gateway only
+      - Diners card routes to HDFC gateways only
+      - Non-Amex card must NOT reach AMEX gateways
+    capability_guards:
+      - PreAuth routed to unsupported bank → blocked
+      - CVV-less on supported gateway only
+      - EMI-only gateways (ISBI, KSBI) reject non-EMI
+    timeout_per_call_type:
+      - All 5 call types × 3 timeout types (15 scenarios)
+  see_also:
+    - bank_integration_risks.yaml
+    - error_code_rules.yaml
+    - payment_invariants.yaml (PI-07 to PI-12)
+
+# ─────────────────────────────────────────────────────────────
+# Tier 2 — New integration
+# ─────────────────────────────────────────────────────────────
+
+tier_2:
+  name: new_integration
+  trigger: >
+    New bank/acquirer integration ya significant contract change
+    (request/response format, new API, 3DS migration).
+  scenarios:
+    full_sop_checklist:
+      - All Tier 0 + Tier 1 scenarios
+      - All refund scenarios including all boundary cases
+      - RRN reception verification
+      - Bank sample txn verification (1 success txn, 1 success refund, 1 failed txn, 1 failed refund)
+      - Recon setup: 1 row per success txn, 1 row per success refund
+      - Bank MIS no orphan txns
+      - Bank verifies sample txns from lower env
+    specific_to_change_type:
+      url_change:
+        - All Tier 0 + Tier 1 (URL change = full SOP)
+      3ds_migration:
+        - Frictionless flow (low-risk txn, no OTP)
+        - Challenge flow (high-risk txn, OTP required)
+        - Fallback to 3DS 1.0 (if applicable)
+      pre_auth_extension:
+        - Full Pre-Auth flow (auth + capture)
+        - Capture timeout → PENDING
+        - Partial capture
+        - Auth on unsupported bank rejected
+      subscription_extension:
+        - First mandate payment
+        - Subsequent recurring
+        - Mandate cancel
+  see_also:
+    - rollout_rules.yaml (full dev_testing_checklist)
+    - reconciliation_rules.yaml
+
+# ─────────────────────────────────────────────────────────────
+# Tier 3 — Rollout phase transitions
+# ─────────────────────────────────────────────────────────────
+
+tier_3:
+  name: rollout_phase_transition
+  trigger: "Rollout phase transition (Phase 0→1, 1→2, 2→3)"
+  scenarios:
+    phase_1_to_2:
+      - Repeat all Tier 0 on production
+      - Exactly 1 recon row per success txn (verify with BO)
+      - Exactly 1 recon row per success refund (verify with BO)
+      - Finance sign-off obtained
+    phase_2_to_3:
+      - Recon ran on ≥5 of 7 days
+      - All txns reconciled across those 5 days
+      - Bank MIS no orphan txns
+      - Finance reconfirmation obtained
+  see_also:
+    - rollout_rules.yaml
+
+# ─────────────────────────────────────────────────────────────
+# Priority matrix
+# ─────────────────────────────────────────────────────────────
+
+priority_matrix:
+  any_deployment:       [tier_0]
+  gateway_change:       [tier_0, tier_1]
+  new_integration:      [tier_0, tier_1, tier_2]
+  rollout_phase:        [tier_0, tier_3]
+  full_release:         [tier_0, tier_1, tier_2, tier_3]

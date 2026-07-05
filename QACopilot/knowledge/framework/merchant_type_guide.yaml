@@ -1,0 +1,149 @@
+_meta:
+  description: Scenario → MerchantType mapping guide for QA plan generation
+  class: Constants.MerchantType
+  import: com.paytm.appconstants.Constants
+  note: Use exact enum name — never hardcode MID strings
+
+scenarios:
+  - scenario: CC/DC basic payment (no refund)
+    merchant_type: PGOnly
+    payment_family: card
+    match_keywords: [cc, dc, credit card, debit card, card payment, card txn, visa, mastercard, rupay]
+    note: Use for simple card payment tests without refund flow
+
+  - scenario: CC/DC with refund flow
+    merchant_type: PGOnly_PG2_Refund
+    payment_family: card
+    match_keywords: [cc, dc, credit card, debit card, refund, imps refund, card refund]
+    note: Mandatory when test calls initiateRefundRequest()
+
+  - scenario: Hybrid (card + wallet, multiple pay modes)
+    merchant_type: Hybrid
+    payment_family: card
+    match_keywords: [hybrid, addnpay, add n pay, wallet card, split pay, split payment]
+    note: Use when test covers both card and wallet payment modes
+
+  - scenario: Wallet only
+    merchant_type: WalletOnly
+    payment_family: wallet
+    match_keywords: [wallet, ppbl, paytm wallet, wallet only]
+
+  - scenario: Native checkout (app-native / webview)
+    merchant_type: NATIVE_HYBRID
+    payment_family: native
+    match_keywords: [native, checkoutjs, checkout js, webview, app invoke, theia, native checkout]
+    note: Use for CheckoutJS or app-invoke tests
+
+  - scenario: EMI standard (non-BajajFN)
+    merchant_type: EMI
+    payment_family: card
+    match_keywords: [emi, installment, equated monthly, cardless emi]
+    note: For generic EMI tests; use EMI_DC for debit card EMI
+
+  - scenario: BajajFN EMI (NODB/Cardless)
+    merchant_type: BAJAJFN_MID
+    payment_family: card
+    match_keywords: [bajaj, bajajfn, cardless emi, nodb, bajaj finserv, bajajfinserv]
+    note: Specifically for Bajaj Finserv EMI flow tests
+
+  - scenario: EMI subvention
+    merchant_type: EMI_SUBVENTION
+    payment_family: card
+    match_keywords: [subvention, no cost emi, zero cost emi, low cost emi, emi subvention]
+
+  - scenario: PCF (Platform Convenience Fee) — ONUS merchant
+    merchant_type: PCF_ONUS
+    payment_family: card
+    match_keywords: [pcf, convenience fee, platform fee, onus, pgp convenience]
+    note: Paytm as acquirer; fee on Paytm instruments
+
+  - scenario: PCF — OFFUS merchant
+    merchant_type: PG_OFFUS
+    payment_family: card
+    match_keywords: [pcf, convenience fee, offus, external acquirer, pg offus]
+    note: External acquirer; fee on non-Paytm instruments
+
+  - scenario: Flat PCF
+    merchant_type: FLAT_PCF
+    payment_family: card
+    match_keywords: [pcf, flat pcf, flat fee, convenience fee, flat convenience]
+
+  - scenario: UPI intent (deeplink / app-invoke)
+    merchant_type: UPI_INTENT
+    payment_family: upi
+    match_keywords: [upi intent, intent, deeplink, deep link, upi app invoke]
+    note: For UPI intent flow tests
+
+  - scenario: UPI push / collect
+    merchant_type: UPIPUSHPG2
+    payment_family: upi
+    match_keywords: [upi, vpa, collect, upi push, upi collect, bank to bank, npci, upi payment]
+    note: For UPI collect (bank-to-bank pull) flow tests
+
+  - scenario: Subscription
+    merchant_type: Subscription_PGOnly
+    payment_family: subscription
+    match_keywords: [subscription, mandate, recurring, auto debit, sip, auto-debit]
+    note: Use SUBSCRIPTION_PPI for PPI wallet subscriptions
+
+  - scenario: Saved card / COFT tokenization (ONUS)
+    merchant_type: COFT_ONUS_MERCHANT
+    payment_family: card
+    match_keywords: [saved card, savedcard, coft, tokeniz, stored card, issuer token, rbi token]
+
+  - scenario: QR payment (dynamic)
+    merchant_type: DYNAMICQR
+    payment_family: upi
+    match_keywords: [qr, dynamic qr, qris, qr payment, scan and pay, scanandpay]
+
+  - scenario: Add money (wallet top-up)
+    merchant_type: AddMoney
+    payment_family: wallet
+    match_keywords: [add money, wallet topup, topup, wallet load, add balance, addmoney]
+
+  - scenario: UPI MDR fee
+    merchant_type: MDR_FEE_ON_UPI_SUBTYPE
+    payment_family: upi
+    match_keywords: [mdr, upi mdr, mdr fee, merchant discount, mdr subtype]
+
+  - scenario: Refund — IMPS PGOnly
+    merchant_type: PGOnly_PG2_Refund
+    payment_family: card
+    match_keywords: [refund, reversal, imps refund, syncrefund, sync refund]
+    note: Same as CC/DC with refund — covers IMPS refund path
+
+  - scenario: QR payment with subscription merchant (deepLink suppression for non-subs product code)
+    merchant_type: QR_Subscription_Merchant
+    payment_family: upi
+    match_keywords: [qr subscription, subscription qr, deeplink suppress, non-subscription, product code, upi qr subs]
+    note: GT-013 — use when validating that deepLink is absent for non-subscription product code on QR merchant
+
+  - scenario: UPI intent with convenience + platform fee on UPI subtype
+    merchant_type: CONVENIENCE_AND_PLATFORM_FEE_ON_UPI_SUBTYPE
+    payment_family: upi
+    match_keywords: [convenience and platform fee, platform fee upi, upi subtype fee, conveniencefee upi, remitter bank name, upi convenience platform]
+    note: GT-028 — UPI_INTENT flow; validates remitter bank name propagation via getTxnStatus
+
+  - scenario: UPI intent for merchant with voucher capability enabled
+    merchant_type: UPI_VOUCHER_ENABLED_MID
+    payment_family: upi
+    match_keywords: [voucher, upi voucher, voucher enabled, upipg2ff4j, theia upi voucher, voucher merchant, upi voucher mid]
+    note: GT-032 — validates UPI intent routing when voucher feature flag is active on merchant
+
+  - scenario: UPI PPI wallet collect (Paytm wallet as UPI instrument)
+    merchant_type: UPIPPI_WALLET_ENABLED_MID
+    payment_family: upi
+    match_keywords: [ppi wallet, upippi, upi ppi, ppiwallet, upi ppiwallet, wallet collect upi, ppi wallet enabled]
+    note: GT-033 — UPI_PPIWALLET must appear in upiSubTypeMerchantEligibility but NOT in upiSubTypeMerchantEligibilityAddnPay
+
+  - scenario: Simplified / unified offers (EMI + subvention + promo combinations)
+    merchant_type: SIMPLIFIED_OFFERS
+    payment_family: card
+    match_keywords: [simplified offers, simplifiedoffers, unified offers, partial subvention, bo amount, simplified unified, amex emi offer]
+    note: GT-046/GT-048 — covers EMI tenure + COFT + subvention dual-discount scenarios
+
+  - scenario: DLF Peon merchant (S2S / notification-queue / NQH validation)
+    merchant_type: DLF_PEON_MERCHANT
+    payment_family: notification
+    match_keywords: [dlf, peon, nqh, s2s notification, dlf peon, dlf merchant, notification queue, peon merchant]
+    note: GT-050 — CC order routed to DC mode code; S2S fields validated via ResponsePage assertors

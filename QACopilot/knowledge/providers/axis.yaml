@@ -1,0 +1,61 @@
+_meta:
+  provider: AXIS
+  description: AXIS-specific QA rules — dual-validation obligation for UPI collect flow
+  payment_modes: [UPI]
+  match_keywords: [axis]
+  source: knowledge/golden_tests/behavioral/GT-016.yaml (approved golden test)
+  note: Constants and code templates are in skills/providers/ — this file covers rules only
+
+quirks:
+  - id: AXIS-Q-001
+    title: Dual-validation mandatory — ProcessTxnV1 response AND ResponsePage
+    rule: >
+      AXIS UPI collect flow requires validating BOTH the intermediate ProcessTxnV1 API
+      response (resultStatus=S, resultCode=0000) AND the final browser ResponsePage fields.
+      Validating only the ResponsePage masks API-layer failures. Validating only the API
+      response misses browser-rendering issues.
+    wrong: |
+      // Validating only ResponsePage
+      responsePage.validateStatus("TXN_SUCCESS").assertAll()
+    correct: |
+      // Step 1: validate intermediate ProcessTxnV1 API response
+      assertThat(ptcResponse.resultInfo.resultStatus).isEqualTo("S")
+      assertThat(ptcResponse.resultInfo.resultCode).isEqualTo("0000")
+      assertThat(ptcResponse.resultInfo.resultMsg).isEqualTo("Success")
+
+      // Step 2: validate final ResponsePage
+      responsePage.validateStatus(...).validateRespCode(...).assertAll()
+    flows: [UPI collect]
+    priority: P0
+
+  - id: AXIS-Q-002
+    title: Use AxisVPAs.validVpa for VPA constant — do not hardcode
+    rule: >
+      AXIS UPI tests must use AxisVPAs.validVpa for the VPA value.
+      Never hardcode a VPA string — it will fail on environment rotation.
+    wrong: setVpa("success@axis")
+    correct: setVpa(AxisVPAs.validVpa)
+    flows: [UPI collect]
+    priority: P1
+
+mandatory_assertions:
+  - flow: UPI collect
+    on: ProcessTxnV1Response
+    assertions:
+      - resultInfo.resultStatus == "S"
+      - resultInfo.resultCode == "0000"
+      - resultInfo.resultMsg == "Success"
+
+  - flow: UPI collect
+    on: ResponsePage
+    assertions:
+      - bankTxnId is NON_EMPTY
+      - currency == "INR"
+      - mid == axisMerchant.getId()
+      - orderId == initTxnDTO.orderFromBody()
+      - respCode == Constants.ResponseCode.TXN_SUCCESS.getRespCode()
+      - respMsg == Constants.ResponseCode.TXN_SUCCESS.getRespMsg()
+      - status == Constants.TXNSTATUS.TXN_SUCCESS.toString()
+      - txnAmount matches initTxnDTO amount (2-decimal precision)
+      - txnDate matches current date
+      - txnId is NON_EMPTY

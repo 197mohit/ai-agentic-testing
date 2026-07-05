@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
+<suite name="PG-6485" verbose="1">
+
+    <test name="PG-6485-Tests">
+        <classes>
+            <class name="scripts.Instaproxy.IciciCorpNbQcValidation">
+                <methods>
+                    <include name="validateIciciCorpNbQcRegistration_encryptedPayloadAndE2eSuccess"/>
+                    <include name="validateIciciCorpNbQcSubsequentBankOtp_regYWithMockFedIdToken"/>
+                    <include name="validateIciciCorpNbQcMerchantOtpGen_extendInfoMapsToMdQco"/>
+                    <include name="validateIciciCorpNbQcStatusQuery_mdVAndQcYInBankCommLogs"/>
+                    <include name="validateIciciCorpNbQcRegistration_redirectFormUsesEncryptedEnstr"/>
+                </methods>
+            </class>
+            <class name="scripts.Instaproxy.InstaproxyValidation">
+                <methods>
+                    <include name="validateStandardIciciNbAcquirerFlagUnchangedWhenQcFormatterLive"/>
+                </methods>
+            </class>
+            <class name="scripts.Native.checkoutjs.UISanityCheckoutJS">
+                <methods>
+                    <include name="ValidateSuccessTxnUsingNB"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+
+</suite>

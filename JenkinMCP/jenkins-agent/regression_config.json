@@ -1,0 +1,237 @@
+{
+  "_README": {
+    "purpose": "Regression deployment configuration — maps each job to its parameters.",
+    "how_to_edit": [
+      "branch_params: Parameter names that will be set to the user-provided branch.",
+      "fixed_params: Parameters sent with fixed values every time.",
+      "Auto-handled (DO NOT add here): Profile, account_id, env_devops, env_qa, env_namespace — these are derived automatically."
+    ]
+  },
+
+  "ff4j-service-fatJar-e2e": {
+    "label": "FF4j (FatJar)",
+    "branch_params": ["ff4j"],
+    "fixed_params": {
+      "ServiceName": "ff4j-web",
+      "Resources_Branch": "master",
+      "artifact_version": ""
+    }
+  },
+
+  "Preprod-BnR/Deploy-mapping-service-e2e": {
+    "label": "Mapping Service",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "CommonBranch": "dev_integration",
+      "Utils_Branch": "dev_integration",
+      "RequestId_Branch": "dev_integration",
+      "ServiceName": "mapping-service",
+      "artifact_version": "",
+      "Resources_Branch": "preprod",
+      "javaVersion": "java8"
+    }
+  },
+
+  "Preprod-BnR/Deploy-theia-service-e2e": {
+    "label": "Theia",
+    "branch_params": ["TheiaBranch"],
+    "fixed_params": {
+      "Module": "theia_only",
+      "Theia": "primary",
+      "BuildChild": "false",
+      "RequestIdBranch": "dev_integration",
+      "CommonBranch": "dev_integration",
+      "UtilityBranch": "dev_integration",
+      "MappingBranch": "dev_integration",
+      "SubscriptionBranch": "dev_integration",
+      "SavedCardBranch": "dev_integration",
+      "LooperBranch": "dev_integration",
+      "LooperJDKversion": "java8",
+      "ff4jBranch": "dev_integration",
+      "ResourceBranch": "dev_integration",
+      "riskUIBranch": "dev_integration",
+      "ParentBranch": "dev_integration",
+      "paymentPlusBranch": "dev_integration_revamp_v2",
+      "PG_COMMON_BRANCH": "dev_integration",
+      "ServiceName": "theia",
+      "Resources_Branch": "master",
+      "javaVersion": "java8"
+    }
+  },
+
+  "Preprod-BnR/Deploy-PaymentOptionService-e2e": {
+    "label": "Payment Option Service",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "BuildChild": "false",
+      "CommonBranch": "dev_integration",
+      "Utils_Branch": "dev_integration",
+      "LooperBranch": "dev_integration",
+      "RequestId_Branch": "dev_integration",
+      "PGCommonBranch": "dev_integration",
+      "utilitiesBranch": "dev_integration",
+      "ServiceName": "payment-option-service",
+      "artifact_version": "",
+      "Resources_Branch": "master",
+      "javaVersion": "java8"
+    }
+  },
+
+  "Preprod-BnR/middleware+insta-service-e2e": {
+    "label": "Instaproxy (Middleware+Insta)",
+    "branch_params": ["Branch_INSTA", "BRANCH_MIDDLEWARE"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "BRANCH_REQUEST_ID": "dev_integration",
+      "BRANCH_UTILITIES": "dev_integration",
+      "BRANCH_COMMON": "dev_integration",
+      "BRANCH_RESOURCES": "dev_integration",
+      "BRANCH_MAPPING": "dev_integration",
+      "javaVersion": "java8",
+      "ServiceName": "instaproxy",
+      "artifact_version": "",
+      "Resources_Branch": "master"
+    }
+  },
+
+  "Preprod-BnR/Deploy-pgproxy-notification-service-e2e": {
+    "label": "PG Proxy Notification",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "common": "dev_integration",
+      "java_version": "java-17",
+      "ServiceName": "pgproxy-notification",
+      "artifact_version": "",
+      "Resources_Branch": "master"
+    }
+  },
+
+  "Preprod-BnR/merchant-status-service-e2e": {
+    "label": "Merchant Status",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "common": "dev_integration",
+      "BuildChild": "true",
+      "ServiceName": "merchant-status",
+      "artifact_version": "",
+      "Resources_Branch": "master",
+      "TomcatVersion": "tomcat-8",
+      "javaVersion": "java8"
+    }
+  },
+
+  "Preprod-BnR/refund-service-e2e": {
+    "label": "Refund Service",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "common": "dev_integration",
+      "ServiceName": "refund",
+      "artifact_version": "",
+      "Resources_Branch": "master",
+      "javaVersion": "java8"
+    }
+  },
+
+  "Preprod-BnR/Deploy-saved-card-service-e2e": {
+    "label": "Saved Card",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "CommonBranch": "dev_integration",
+      "RequestIdBranch": "dev_integration",
+      "ServiceName": "savedcardservice",
+      "artifact_version": "",
+      "Resources_Branch": "master",
+      "javaVersion": "java8"
+    }
+  },
+
+  "Preprod-BnR/Deploy-notification-queue-handler-e2e": {
+    "label": "Notification Queue Handler",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "common": "dev_integration",
+      "java_version": "java-17",
+      "ServiceName": "notification-queue-handler",
+      "Resources_Branch": "master"
+    }
+  },
+
+  "Preprod-BnR/Deploy-communication-gateway-e2e": {
+    "label": "Communication Gateway",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "common": "dev_integration",
+      "java_version": "java-17",
+      "ServiceName": "communication-gateway",
+      "Resources_Branch": "master"
+    }
+  },
+
+  "Preprod-BnR/subscription-service-e2e": {
+    "label": "Subscription",
+    "branch_params": ["subsBranch"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "MappingBranch": "dev_integration",
+      "requestIdBranch": "dev_integration",
+      "utilitiesBranch": "dev_integration",
+      "commonBranch": "dev_integration",
+      "pgCommonBranch": "dev_integration",
+      "ServiceName": "subscription",
+      "artifact_version": "",
+      "Resources_Branch": "master",
+      "javaVersion": "java8",
+      "tomcatVersion": "tomcat8"
+    }
+  },
+
+  "Preprod-BnR/link-based-service-e2e": {
+    "label": "Link Service",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "BuildChild": "true",
+      "common": "dev_integration",
+      "subscriptionBranch": "dev_integration",
+      "ServiceName": "link",
+      "artifact_version": "",
+      "Resources_Branch": "master",
+      "javaVersion": "java8",
+      "tomcatVersion": "tomcat8"
+    }
+  },
+
+  "Preprod-BnR/payment-plus-appui-e2e": {
+    "label": "PaymentPlus App UI",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "buildVersion": "0.0.0"
+    }
+  },
+
+  "Preprod-BnR/build-merchantpgpui-client-e2e": {
+    "label": "MerchantPGPUI Client",
+    "branch_params": ["Branch"],
+    "fixed_params": {}
+  },
+
+  "Preprod-BnR/checkoutjs-deployui-e2e": {
+    "label": "CheckoutJS",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "buildVersion": "0.0.0"
+    }
+  },
+
+  "Preprod-BnR/Deploy-pgp-merchantpgpui-node20-e2e": {
+    "label": "MerchantPGPUI Server",
+    "branch_params": ["Branch"],
+    "fixed_params": {
+      "CodeCoverage": "No"
+    }
+  }
+}

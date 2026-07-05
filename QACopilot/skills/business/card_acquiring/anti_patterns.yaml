@@ -1,0 +1,206 @@
+# Anti-Patterns — Card Acquiring Domain
+#
+# Yeh patterns QACopilot ke generated test cases mein appear nahi hone chahiye.
+# Aur yeh patterns production code mein bhi flag hone chahiye.
+#
+# TestImplAgent in patterns ko "must-not-generate" guards ke roop mein use karta hai.
+# QAPlanAgent in patterns se test coverage derive karta hai — har anti-pattern ek test scenario hai.
+#
+# Runtime usage:
+#   TestImplAgent: generated code validate karne ke liye — ye pattern detect karo to reject karo
+#   QAPlanAgent: "anti-pattern should fail" test cases derive karne ke liye
+
+domain: card_acquiring
+artifact: anti_patterns
+version: "1.0"
+retrieval_keys:
+  - anti-pattern
+  - wrong implementation
+  - common mistake
+  - defect pattern
+  - forbidden pattern
+
+anti_patterns:
+
+  # ── Trust model anti-patterns ─────────────────────────────────────────────
+
+  - id: AP-01
+    name: callback_trust_without_s2s
+    severity: CRITICAL
+    pattern: >
+      Callback/redirect mein SUCCESS status dekh kar — S2S verify kiye bina —
+      txn ko SUCCESS mark karna.
+    why_wrong: "Callback untrusted input hai — tamper ho sakta hai"
+    risk: [payment_fraud, revenue_leakage]
+    correct: "S2S verification ke baad hi SUCCESS assign karo"
+    test_derived: "Success callback arrive kare, S2S fail/miss → txn must NOT be SUCCESS"
+    see: callback_validation.yaml#CB-01
+
+  - id: AP-02
+    name: amount_from_callback_not_s2s
+    severity: CRITICAL
+    pattern: >
+      Order amount verify karne ke liye callback/redirect se amount lena —
+      S2S response amount se nahi.
+    why_wrong: "Callback amount tamper ho sakta hai — S2S amount authoritative hai"
+    correct: "Amount match S2S response se karo"
+    test_derived: "Callback amount ₹1, order ₹100, S2S returns ₹1 → PENDING"
+    see: s2s_verification.yaml#S2S-02
+
+  # ── Timeout anti-patterns ─────────────────────────────────────────────────
+
+  - id: AP-03
+    name: auth_timeout_as_failed
+    severity: CRITICAL
+    pattern: "Authorization call timeout → FAILED"
+    why_wrong: "Bank may have processed — bina S2S ke FAILED karna customer dispute deta hai"
+    risk: "User ka paisa gaya par PG shows FAILED → dispute"
+    correct: "Auth timeout → PENDING"
+    test_derived: "Auth timeout test → assert txn.state == PENDING (not FAILED)"
+    see: timeout_behavior.yaml#TO-02
+
+  - id: AP-04
+    name: bank_form_timeout_as_pending
+    severity: HIGH
+    pattern: "Bank Form timeout → PENDING"
+    why_wrong: "Bank form load nahi hua — bank ne kuch process nahi kiya"
+    correct: "Bank Form timeout → FAILED"
+    test_derived: "Bank form timeout test → assert txn.state == FAILED (not PENDING)"
+    see: timeout_behavior.yaml#TO-01
+
+  - id: AP-05
+    name: status_query_timeout_changes_state
+    severity: HIGH
+    pattern: "Status Query timeout hone par txn state change karna (e.g., PENDING → FAILED)"
+    why_wrong: "Status unknown hai — state change dangerous hai"
+    correct: "Status Query timeout → remain PENDING, retry later"
+    test_derived: "Status Query timeout → state must not change"
+
+  - id: AP-06
+    name: refund_timeout_as_failed
+    severity: HIGH
+    pattern: "Refund call timeout → FAILED"
+    why_wrong: "Bank ne refund process kar liya hoga — bina confirm kiye FAILED karna recon break deta hai"
+    correct: "Refund timeout → PENDING"
+    test_derived: "Refund timeout test → assert refund.state == PENDING"
+    see: timeout_behavior.yaml#TO-05
+
+  # ── Refund anti-patterns ──────────────────────────────────────────────────
+
+  - id: AP-07
+    name: partial_refund_validates_full_amount
+    severity: HIGH
+    pattern: "Partial refund S2S mein full order amount validate karna"
+    example: "₹50 refund on ₹100 order, S2S mein ₹100 check karna"
+    why_wrong: "Incorrect validation — mismatch artificially create hota hai ya fraud miss hota hai"
+    correct: "S2S mein partial refund amount (₹50) validate karo"
+    test_derived: "₹50 partial refund, S2S returns ₹100 → should be PENDING (amount mismatch)"
+    see: refund_invariants.yaml#RI-02
+
+  - id: AP-08
+    name: refund_non_success_as_failed
+    severity: HIGH
+    pattern: "Refund response code non-success → FAILED"
+    why_wrong: "Bank ne refund diya hoga — FAILED mark karna recon break aur double-refund risk deta hai"
+    correct: "Only explicit Success → SUCCESS. Everything else → PENDING"
+    test_derived: "Unknown refund response → assert refund.state == PENDING (not FAILED)"
+    see: refund_invariants.yaml#RI-03
+
+  # ── Gateway routing anti-patterns ────────────────────────────────────────
+
+  - id: AP-09
+    name: pre_auth_to_unsupported_bank
+    severity: HIGH
+    pattern: "Pre-Auth transaction SBI, BOB, ya Kotak gateway tak route karna"
+    why_wrong: "In banks pe Pre-Auth supported hi nahi hai — txn fail hoga ya wrong behavior"
+    correct: "Pre-Auth sirf HDFC/AXIS/AMEX (aur ICICI ke ICCY/ICIA) tak"
+    test_derived: "Pre-Auth request to SBIFSS/BOBFSS/NKMB → must be blocked before reaching bank"
+    see: payment_invariants.yaml#PI-07
+
+  - id: AP-10
+    name: axwd_for_regular_transactions
+    severity: CRITICAL
+    pattern: "Regular credit/debit card transactions AXWD gateway tak route karna"
+    why_wrong: "AXWD sirf AXIS Issuer/Guest Checkout/Native OTP ke liye hai"
+    correct: "AXWD sirf Native OTP ya Guest Checkout path use kare"
+    test_derived: "Regular card txn routing → must NOT reach AXWD"
+    see: payment_invariants.yaml#PI-12
+
+  - id: AP-11
+    name: rupay_to_not_live_gateway
+    severity: HIGH
+    pattern: "RuPay card AXIA, BOBNR, HDFCADV, ya kisi bhi ICICI gateway tak route karna"
+    why_wrong: "RuPay in gateways pe live nahi hai — txn fail hoga"
+    correct: "RuPay sirf RuPay-Live gateways pe route karo"
+    test_derived: "RuPay card to AXIA → must be redirected to RuPay-live gateway"
+    see: bank_integration_risks.yaml#cross_bank_risks.rupay_live_matrix
+
+  - id: AP-12
+    name: icis_in_any_routing
+    severity: CRITICAL
+    pattern: "ICIS gateway code production routing, test, ya merchant commitment mein use karna"
+    why_wrong: "ICIS data incomplete hai — Inst Code, schemes, paymode sab missing"
+    correct: "ICIS verify aur complete karo pehle — tab use karo"
+    test_derived: "Any txn routing to ICIS gateway code → must be blocked/flagged"
+    see: payment_invariants.yaml#PI-11
+
+  - id: AP-13
+    name: isbi_ksbi_for_non_emi
+    severity: HIGH
+    pattern: "Non-EMI ya non-SBI card transactions ISBI ya KSBI tak route karna"
+    why_wrong: "Yeh gateways EMI-only hain SBI cards ke liye — galat routing = txn fail"
+    correct: "ISBI/KSBI sirf SBI card + EMI combination ke liye"
+    test_derived: "Regular txn to ISBI → blocked. Non-SBI EMI to KSBI → blocked"
+    see: payment_invariants.yaml#PI-10
+
+  # ── Recon / rollout anti-patterns ────────────────────────────────────────
+
+  - id: AP-14
+    name: scaling_on_payment_success_rate
+    severity: HIGH
+    pattern: "Payment success rate high hai isliye Phase 2 se Phase 3 directly scale karna"
+    why_wrong: "Recon validity gates rollout — payment success rate nahi"
+    correct: "Finance explicit sign-off on recon required before 100%"
+    test_derived: "Rollout phase: verify Finance sign-off obtained before 100% scaling"
+    see: rollout_rules.yaml
+
+  - id: AP-15
+    name: skipping_rollout_phases
+    severity: HIGH
+    pattern: "Phase 0 → Phase 3 directly, ya Phase 1 → Phase 3 skip karna"
+    why_wrong: "Phased approach recon issues surface karta hai before full traffic"
+    correct: "Sequential phases — 0 → 1 → 2 → 3. No skipping."
+    see: rollout_rules.yaml#RO-01
+
+  - id: AP-16
+    name: url_change_skips_sop
+    severity: HIGH
+    pattern: "URL endpoint change ko config change samajhna aur full SOP skip karna"
+    why_wrong: "URL change bhi request/response contract touch kar sakta hai"
+    correct: "URL change = full SOP applies"
+    see: rollout_rules.yaml#RO-03
+
+  # ── Test generation anti-patterns ────────────────────────────────────────
+
+  - id: AP-17
+    name: single_generic_failure_test
+    severity: MEDIUM
+    pattern: "Bank error codes ke liye ek generic 'failed transaction' test likhna"
+    why_wrong: "Har error code ka behavior alag ho sakta hai — individual testing zaroori"
+    correct: "Har error code ke liye alag test scenario"
+    see: error_code_rules.yaml#EC-07
+
+  - id: AP-18
+    name: missing_pending_state_assertions
+    severity: HIGH
+    pattern: "Timeout ya exception test mein sirf HTTP status check — txn state assert nahi karna"
+    why_wrong: "Test correct txn state validate nahi kar raha — business logic untested"
+    correct: "Timeout tests mein txn.state assertion mandatory hai (FAILED ya PENDING per call type)"
+
+  - id: AP-19
+    name: no_s2s_mismatch_tests
+    severity: HIGH
+    pattern: "S2S happy path test hai par mismatch scenarios missing hain"
+    why_wrong: "S2S mismatch sabse critical fraud defense hai — untested = gap"
+    correct: "Har S2S test plan mein: 1 match + 1 ESN mismatch + 1 amount mismatch minimum"
+    see: s2s_verification.yaml#mismatch_test_matrix

@@ -1,0 +1,13 @@
+generated_at: '2026-06-29'
+total_scenarios: 32
+covered: 31
+partial: 1
+missing: 0
+missing_scenarios: []
+partial_scenarios:
+- id: CB-INV-005
+  domain: callback_semantics
+  description: QC callback ORDERID = orderId (opposite of S2S — different flow)
+  priority: P0
+  covered_by: []
+  gap: Keyword match found in @Test descriptions (2 hits) — not golden test level

@@ -1,0 +1,33 @@
+llm:
+  # Active provider: claudecode | claude | openai | gemini | ollama
+  # claudecode  — uses Claude Code CLI session (Pro/Teams subscription, no API key)
+  # claude      — uses ANTHROPIC_API_KEY directly (pay-per-token)
+  # Override at runtime: python main.py qa plan PG-2157 --llm claudecode
+  provider: claudecode
+
+providers:
+
+  claudecode:
+    # Default model when no task_tier is specified
+    model: claude-sonnet-4-6
+    # Per-tier model routing — only used by claudecode (Pro subscription)
+    # heavy  → deep analysis, multi-step reasoning, structured spec generation
+    # medium → code generation, implementation, repair passes
+    # light  → summarization, diff notes, memory updates, simple QA plans
+    models:
+      heavy: claude-opus-4-7
+      medium: claude-sonnet-4-6
+      light: claude-haiku-4-5-20251001
+
+  claude:
+    model: claude-sonnet-4-6
+
+  openai:
+    model: gpt-4o
+
+  gemini:
+    model: gemini-2.5-flash
+
+  ollama:
+    model: llama3
+    host: http://localhost:11434

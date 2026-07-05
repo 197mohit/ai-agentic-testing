@@ -1,0 +1,12 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: AVS uses aoa-automation-qa BaseApi helpers.
+    message: Use ValidationServiceCommonHelper and Offer*Helper classes.
+
+  - token: "OrderFactory"
+    reason: Not on aoa classpath.
+    message: Use affordability testdata and OfferCheckoutHelper.
+
+  - token: "GetPaymentStatus"
+    reason: Merchant-status API is pgp_automation-specific.
+    message: Use AVS validation helpers and JSON assertions on affordability responses.

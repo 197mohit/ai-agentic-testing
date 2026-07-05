@@ -1,0 +1,47 @@
+golden_id: GT-005
+rank: 5
+class: scripts.Native.checkoutjs.CheckoutJsTests
+method: ValidateSuccessTxnUsingCC
+domain: EMI
+scenario_type: positive
+lifecycle_steps:
+- Initialize a transaction using InitTxnDTO with NATIVE_HYBRID merchant type and obtain
+  a txn token via NativeHelpers.Validate_InitTxn
+- Load merchant config for the given theme, attach the txn token, and create the CheckoutJS
+  order via checkoutPage
+- Assert the CheckoutJS V5 FPO (First Page Open) callback is fired for the order before
+  payment proceeds
+- Select Credit Card (CC) as payment mode via CashierPage and submit payment
+- Wait for ResponsePage to load and run chained field-level assertions covering all
+  response parameters
+- Instantiate TxnStatus with mid and orderId to verify server-side transaction state
+mandatory_assertions:
+- bankTxnId — NON_EMPTY
+- currency — INR
+- mid — matches initTxnDTO body mid
+- orderId — matches initTxnDTO body orderId
+- paymentMode — CC
+- respCode — 01
+- respMsg — Txn Success
+- status — TXN_SUCCESS
+- txnAmount — matches initTxnDTO amount formatted to two decimal places
+- txnDate — matches current date
+- txnId — NON_EMPTY
+- gatewayName — HDFC
+- bankName — HDFC
+- checkSum — validated against NATIVE_HYBRID merchant key
+- responsePageParameters — full parameter set integrity check
+api_classes_used:
+- InitTxnDTO
+- MerchantConfig
+- CashierPageFactory
+- ResponsePage
+- TxnStatus
+providers:
+- HDFC
+merchant_type: NATIVE_HYBRID
+key_insight: The test gates payment on an explicit FPO callback assertion (PGPHelpers.isCheckoutJsV5FPOCalled)
+  before the user pays, ensuring the CheckoutJS lifecycle event fires correctly —
+  a non-obvious integration contract that would silently break without this pre-payment
+  intercept check.
+extracted_on: 2026-06-06

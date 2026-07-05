@@ -1,0 +1,8 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: Use pg2 test-automation patterns, not pgp_automation.
+    message: Place tests under com.scripts.Affordability.*
+
+  - token: "OrderFactory"
+    reason: Not on pg2 classpath.
+    message: Use pg2 pg2api payment/theia helpers.

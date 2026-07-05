@@ -1,0 +1,77 @@
+golden_id: GT-029
+rank: 29
+class: scripts.RefundTest.RefundValidation
+method: ValidateasyncRefundUPIIntentRedirectedThenUPIIntentSuccessInSecondpayleg
+domain: Refund
+scenario_type: refund
+lifecycle_steps:
+- Initialize txn and fetch payment options for MDR_FEE_ON_UPI_SUBTYPE merchant with
+  amount 200
+- Execute first UPI_INTENT process-txn to simulate redirected first pay leg and extract
+  deeplink external serial number
+- Execute second UPI_INTENT process-txn as successful second pay leg and extract new
+  external serial number
+- Call UPI PSP consult-fee API and simulate PTYBLI UPI success callback for the second-leg
+  external serial number
+- Poll txn status until payment settles as TXN_SUCCESS on PTYBLI UPI gateway
+- Submit async refund with item-level refund lines for full txn amount and validate
+  pending refund response
+mandatory_assertions:
+- body.resultInfo.resultStatus = S (fetch payment options)
+- body.resultInfo.resultCode = 0000 (fetch payment options)
+- body.resultInfo.resultMsg = Success (fetch payment options)
+- resultStatus = S (first process-txn)
+- resultCode = 0000 (first process-txn)
+- resultMsg = Success (first process-txn)
+- resultStatus = S (second process-txn)
+- resultCode = 0000 (second process-txn)
+- resultMsg = Success (second process-txn)
+- body.resultCode = SUCCESS (UPI PSP consult fee)
+- body.resultCodeId = 001 (UPI PSP consult fee)
+- body.resultMsg = success (UPI PSP consult fee)
+- body.mid = mid (UPI PSP consult fee)
+- body.txnAmount = txnAmountupipsp (UPI PSP consult fee)
+- body.externalSerialNo = externalSerialNo1 (UPI PSP consult fee)
+- body.payerPaymentInstrument = UPI_SAVINGS (UPI PSP consult fee)
+- body.convenienceFeeValidation = MATCH (UPI PSP consult fee)
+- body.resultCode = SUCCESS (PTYBLI callback)
+- body.resultMsg = success (PTYBLI callback)
+- TXNID is non-empty (txn status)
+- BANKTXNID is non-empty (txn status)
+- ORDERID = orderId (txn status)
+- TXNAMOUNT = init txn amount (txn status)
+- STATUS = TXN_SUCCESS (txn status)
+- RESPCODE = 01 (txn status)
+- PAYMENTMODE = UPI (txn status)
+- GATEWAYNAME = PTYBLI (txn status)
+- MID = mid (txn status)
+- body.orderId = orderId (async refund)
+- body.mid = mid (async refund)
+- body.refId is not null (async refund)
+- body.resultInfo.resultStatus = PENDING (async refund)
+- body.resultInfo.resultCode = 601 (async refund)
+- body.resultInfo.resultMsg = Refund request was raised for this transaction. But
+  it is pending state (async refund)
+- body.refundAmount = full payable amount (async refund)
+api_classes_used:
+- InitTxnDTO
+- InitTxnResponseDTO
+- InitTxn
+- FetchPaymentOptionsDTO
+- FetchPaymentOption
+- ProcessTxnV1Request
+- ProcessTxnV1Response
+- UpiPspConsultFee
+- InstaproxyPtybliResponse
+- TxnStatus
+- SyncRefund
+providers:
+- PTYBLI
+merchant_type: MDR_FEE_ON_UPI_SUBTYPE
+key_insight: After a redirected first UPI Intent pay leg and a successful second UPI
+  Intent leg on PTYBLI, async refund is accepted but returns PENDING (601) rather
+  than immediate refund success, validating multi-leg UPI refund handling on MDR-fee
+  merchant.
+extracted_on: 2026-06-06
+covers_business:
+  - CB-INV-004   # lifecycle step 5: Poll txn status until TXN_SUCCESS after PTYBLI callback

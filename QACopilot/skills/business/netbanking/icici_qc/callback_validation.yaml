@@ -1,0 +1,139 @@
+# Callback Validation — ICICI Quick Checkout NB
+#
+# NB domain mein S2S equivalent: Verify URL.
+# Callback/redirect response alone untrusted hai — Verify URL authoritative hai.
+# Document explicitly keh ta hai: "services basis verification response only"
+#
+# Runtime usage:
+#   QAPlanAgent: verification-mandatory scenarios derive karne ke liye
+#   TestImplAgent: verify call assertions ke liye
+#
+# Retrieval keys: verify URL, tracking URL, callback, verification, QC verify, QCSTATUS verify
+
+domain: netbanking
+subdomain: icici_qc
+artifact: callback_validation
+version: "1.0"
+retrieval_keys:
+  - verify URL
+  - tracking URL
+  - callback verification
+  - QC verify
+  - verification response
+  - MD=V
+  - verification mandatory
+  - man-in-middle
+
+# ─────────────────────────────────────────────────────────────
+# Trust model
+# ─────────────────────────────────────────────────────────────
+
+trust_model:
+  principle: >
+    QC NB mein redirect callback aur NB response alone sufficient nahi hai.
+    Merchant MUST Verify URL (MD=V) call kare aur sirf us response ke basis pe service provide kare.
+  authoritative_source: "Verify URL response (MD=V call)"
+  untrusted_source: "Redirect callback / browser-forwarded bank response"
+  document_statement: >
+    "It is mandatory to implement tracking and verify URL for all the transactions at merchant's end.
+    Merchant to ensure of providing services basis verification response only."
+  risk_if_skipped: "Man-in-middle attack — attacker intercepts redirect, fakes success"
+
+# ─────────────────────────────────────────────────────────────
+# Verification rules
+# ─────────────────────────────────────────────────────────────
+
+rules:
+
+  - id: CV-01
+    name: verify_call_mandatory_for_all_qc_txns
+    severity: P0
+    rule: >
+      Har QC transaction ke baad — registration aur subsequent payment dono —
+      Verify URL (MD=V + QC=Y) call karna mandatory hai.
+    test_assertion: >
+      After registration: MD=V call made with QC=Y.
+      After subsequent payment: MD=V call made.
+    common_mistake: "Sirf registration ke baad verify karna, subsequent payments skip karna"
+
+  - id: CV-02
+    name: service_only_after_verify
+    severity: P0
+    rule: >
+      Merchant callback response pe service provide NAHI karna chahiye.
+      Verify URL response confirm kare tab hi service provide karo.
+    test_assertion: >
+      Callback shows SUCCESS but Verify URL called first before service provision.
+    see_also: card_acquiring/callback_validation.yaml (same zero-trust principle)
+
+  - id: CV-03
+    name: qcstatus_in_verify_response_for_registration
+    severity: P0
+    rule: >
+      Registration verify response mein QCSTATUS check karo:
+      QCSTATUS=Y → registration successful, FEDID + TOKEN present
+      QCSTATUS=N → registration failed, FEDID + TOKEN absent
+    test_assertion: >
+      Verify response QCSTATUS=Y → assert FEDID + TOKEN present in verify response.
+      Verify response QCSTATUS=N → assert FEDID + TOKEN absent.
+
+  - id: CV-04
+    name: fedid_token_from_verify_not_callback
+    severity: P0
+    rule: >
+      FEDID aur TOKEN verify response se lene chahiye — callback se nahi.
+      Callback mein FEDID/TOKEN tamper ho sakta hai.
+    test_assertion: >
+      FEDID/TOKEN jo verify URL return kare — wahi use karo subsequent transactions mein.
+    attack_scenario: >
+      Attacker intercepts callback, inserts fake FEDID/TOKEN.
+      Verify URL call karne pe actual FEDID/TOKEN milega — mismatch → reject.
+
+  - id: CV-05
+    name: pmt_date_in_verify_request
+    severity: P1
+    rule: >
+      Verify request mein Pmt_Date mandatory hai.
+      Format: YYYY-MM-DD.
+    test_assertion: "Verify request without Pmt_Date → error or empty response"
+
+# ─────────────────────────────────────────────────────────────
+# Verify URL response scenarios
+# ─────────────────────────────────────────────────────────────
+
+verify_response_scenarios:
+
+  registration_success_verify:
+    input: "PRN of registration txn + QC=Y"
+    expected_response:
+      STATUS: SUCCESS
+      QCSTATUS: "Y"
+      present: [FEDID, TOKEN, BID]
+    test: "Assert QCSTATUS=Y AND FEDID non-null AND TOKEN non-null"
+
+  registration_failure_verify:
+    input: "PRN of failed registration txn + QC=Y"
+    expected_response:
+      STATUS: SUCCESS  # payment itself may have succeeded
+      QCSTATUS: "N"   # but QC registration failed
+      absent: [FEDID, TOKEN]
+    test: "Assert QCSTATUS=N AND FEDID absent AND TOKEN absent"
+
+  subsequent_payment_verify:
+    input: "PRN of subsequent QC payment + QC=Y"
+    expected_response:
+      STATUS: SUCCESS
+      present: [FEDID, TOKEN, BID]
+    test: "Assert STATUS=SUCCESS AND BID non-null"
+
+# ─────────────────────────────────────────────────────────────
+# Test matrix
+# ─────────────────────────────────────────────────────────────
+
+test_scenarios:
+  - registration → verify called → QCSTATUS=Y → FEDID + TOKEN captured from verify
+  - registration → verify called → QCSTATUS=N → no service provided → FEDID absent
+  - subsequent payment → verify called before service → STATUS=SUCCESS
+  - verify NOT called → anti-pattern → must be flagged
+  - verify with wrong Pmt_Date → error
+  - verify with QC=N (missing QC flag) → may not return QC params

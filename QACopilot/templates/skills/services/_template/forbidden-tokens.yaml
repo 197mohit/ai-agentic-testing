@@ -1,0 +1,15 @@
+# forbidden-tokens.yaml — {SERVICE_NAME}
+#
+# Service-specific forbidden patterns merged with the global FORBIDDEN_TOKENS list
+# in test_impl_agent.py at generation time. Add patterns that are wrong ONLY for
+# this service. Global patterns (wrong PaymentDTO setters, etc.) live in the Python list.
+#
+# Format:
+#   forbidden:
+#     - token: "exact string to ban"
+#       reason: "why this is wrong and what to use instead"
+
+forbidden: []
+  # Example:
+  # - token: ".setWrongMethod("
+  #   reason: "No such method on ServiceDTO; use .setCorrectMethod() instead"

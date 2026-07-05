@@ -1,0 +1,30 @@
+# forbidden-tokens.yaml — merchant-status
+#
+# Merchant-status-specific forbidden patterns.
+# Global forbidden tokens (wrong PaymentDTO setters, etc.) live in test_impl_agent.py.
+
+forbidden:
+  - token: "body.resultInfo.resultStatus"
+    reason: >
+      ONLY valid for GetPaymentStatus/OrderStatusV2 responses. Never use this path when asserting
+      TxnStatus responses — those use root-level STATUS field (txnStatus.getResponse().getSTATUS()).
+      Do NOT mix shapes in the same test without clearly separating the two API calls.
+    apply_if_also_present: "txnStatus.getResponse"    # only flag when both shapes used together
+    except_if_also_present: "OrderStatusV2API"        # OrderStatusV2 tests legitimately call both TxnStatus (for payment setup) and assert body.resultInfo.resultStatus — ban must not fire
+
+  - token: ".getAggrMid()"
+    reason: >
+      Returns null for PGOnly merchants. Use the 2-param
+      GetPaymentStatusDTO.Builder(orderId, merchant) constructor instead of 3-param
+      (which requires aggrMid).
+
+  - token: "new GetPaymentStatusDTO("
+    reason: >
+      Direct constructor is deprecated. Always use
+      GetPaymentStatusDTO.Builder(orderId, merchantType).build().
+
+  - token: "TxnStatusResponse.getSTATUS"
+    reason: >
+      Incorrect capitalisation — actual method is getSTATUS() (all caps) returned from
+      TxnStatus.getResponse(). Asserting via .validateStatus("TXN_SUCCESS").AssertAll()
+      is preferred over manual getter calls.

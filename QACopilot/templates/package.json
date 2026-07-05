@@ -1,0 +1,14 @@
+{
+  "name": "qacopilot-cursor-bridge",
+  "private": true,
+  "description": "Node bridge for cursor_auto LLM provider (@cursor/sdk)",
+  "scripts": {
+    "postinstall": "bash scripts/ensure_node_ca_bundle.sh || true",
+    "install:cursor": "bash scripts/install-cursor-bridge.sh",
+    "verify:cursor": "bash scripts/ensure_node_ca_bundle.sh >/dev/null && node -e \"import('@cursor/sdk').then(() => console.log('OK'))\" && node --check scripts/cursor_llm_prompt.mjs",
+    "cursor:prompt": "bash scripts/run_cursor_llm_prompt.sh"
+  },
+  "dependencies": {
+    "@cursor/sdk": "^1.0.13"
+  }
+}

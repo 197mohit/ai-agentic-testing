@@ -1,0 +1,104 @@
+# Business Invariants — theia
+#
+# Rules that EVERY generated test must satisfy.
+# P0 = required in every test; P1 = required in happy-path and callback tests.
+# P2 is skipped in prompts (too edge-case for general generation).
+#
+# Derived from cookbook.md and flows.md — no assumptions.
+
+version: "1.0"
+service: theia
+
+invariants:
+
+  # ── Transaction token rules ───────────────────────────────────────────────
+
+  - id: THEIA-INV-001
+    severity: P0
+    rule: >
+      txnToken expires in 15 minutes — generate it inside each @Test method.
+      NEVER generate it in @BeforeClass or as a static field.
+    bad_pattern: |
+      @BeforeClass
+      static void setup() { txnToken = new InitTxn(...).executeAndGetTxnToken(); }
+    good_pattern: |
+      @Test
+      void testSomething() {
+          String txnToken = new InitTxn(...).executeAndGetTxnToken();
+          // ... use txnToken in this test only
+      }
+
+  # ── Async transaction rules ───────────────────────────────────────────────
+
+  - id: THEIA-INV-002
+    severity: P0
+    rule: >
+      ProcessTxnV1 (NB/UPI redirect) is asynchronous — always call
+      TxnStatus.executeUntilNotPending() before asserting final status.
+      OrderPay (seamless CC/DC) is synchronous — result is inline, no poll needed.
+    bad_pattern: |
+      // After ProcessTxnV1 — immediate check returns PENDING
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();
+    good_pattern: |
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString()).AssertAll();
+
+  # ── TxnStatus response field ──────────────────────────────────────────────
+
+  - id: THEIA-INV-003
+    severity: P0
+    rule: >
+      TxnStatus (Txnstatushandlerinternal) root field is STATUS — not body.resultInfo.resultStatus.
+      body.resultInfo.resultStatus belongs to GetPaymentStatus/OrderStatus, not TxnStatus.
+    bad_pattern: "response.jsonPath().getString(\"body.resultInfo.resultStatus\")"
+    good_pattern: "response.jsonPath().getString(\"STATUS\")"
+
+  # ── Timestamp rules ───────────────────────────────────────────────────────
+
+  - id: THEIA-INV-004
+    severity: P0
+    rule: >
+      requestTimestamp must always be the current time in milliseconds.
+      Stale timestamps fail signature validation — never hardcode a timestamp value.
+    bad_pattern: "\"requestTimestamp\": 1616654782342"
+    good_pattern: "\"requestTimestamp\": System.currentTimeMillis()"
+
+  # ── FF4J flag toggle rules ────────────────────────────────────────────────
+
+  - id: THEIA-INV-005
+    severity: P0
+    scope: ff4j_tests
+    rule: >
+      When a test disables an FF4J feature flag, always restore it in a finally block.
+      A test failure must NOT leave the flag disabled for subsequent tests.
+      softly.assertAll() goes AFTER the finally block, not inside try.
+    bad_pattern: |
+      FF4JFlags.disable(FLAG);
+      // test steps ...
+      FF4JFlags.enable(FLAG);        // never reached if test throws
+      softly.assertAll();
+    good_pattern: |
+      FF4JFlags.disable(FLAG);
+      try {
+          // test steps ...
+      } finally {
+          FF4JFlags.enable(FLAG);    // always runs
+      }
+      softly.assertAll();            // after finally
+
+  # ── SoftAssertions rules ──────────────────────────────────────────────────
+
+  - id: THEIA-INV-006
+    severity: P1
+    rule: >
+      When using SoftAssertions, softly.assertAll() MUST be the last statement.
+      Omitting it means no assertion ever throws — the test is a fake green.
+    bad_pattern: |
+      softly.assertThat(response.statusCode()).isEqualTo(200);
+      // method ends here — no assertAll() — test always passes
+    good_pattern: |
+      softly.assertThat(response.statusCode()).isEqualTo(200);
+      softly.assertThat(response.jsonPath().getString("STATUS")).isEqualTo("TXN_SUCCESS");
+      softly.assertAll();   // must be last

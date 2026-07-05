@@ -1,0 +1,110 @@
+# Automation repo registry — where QACopilot writes generated TestNG tests.
+#
+# Mapping: configs/services.yaml → automation_repo (optional) → key below.
+# Per-service overrides in services.yaml:
+#   automation_base_branch, automation_java_version
+#   automation_sanity_suite — default regression XML (e.g. COFT-Sanity.xml for coft-center)
+# Many services may share one repo (many-to-one). Default when omitted: default_automation_repo.
+#
+# java_version: JDK required to compile/run tests in that repo (matches pom.xml).
+# java_home: optional explicit JAVA_HOME; else java_homes map or QACOPILOT_JAVA_HOME_{N} env.
+#
+# root: absolute path, ~/, or sibling name under pg_automation monorepo (QACopilot parent).
+# Legacy fallbacks for the default repo only:
+#   PGP_AUTOMATION_ROOT, integrations.yaml → pgp_automation.root/base_branch
+
+default_automation_repo: pgp_automation
+
+# Optional explicit JDK installs (paths expand ~). Empty → env / macOS java_home lookup.
+java_homes:
+  8:
+  11:
+  17:
+  21:
+
+automation_repos:
+  pgp_automation:
+    # root: set here, or via PGP_AUTOMATION_ROOT / integrations.yaml pgp_automation.root
+    java_version: 11
+    base_branch: upipsp_auto_branch
+    java_test_root: src/test/java
+    java_main_root: src/main/java
+    suite_temp_dir: testsuite/temp
+    suite_relative_prefix: testsuite
+    git_src_dir: src
+    compile_command:
+      - mvn
+      - -q
+      - clean
+      - install
+      - -DskipTests
+    branch_suffix: "-branch"
+    autumn_java_root: ../autumn/autumn/src/main/java
+
+  promotions-automation-suite:
+    root: promotions-automation-suite
+    java_version: 21
+    base_branch: master
+    java_test_root: src/test/java
+    java_main_root: src/main/java
+    suite_temp_dir: suiteXmls/temp
+    suite_relative_prefix: suiteXmls
+    git_src_dir: src
+    compile_command:
+      - mvn
+      - -q
+      - clean
+      - install
+      - -DskipTests
+    branch_suffix: "-branch"
+
+  promotions-client:
+    root: promotions-client
+    java_version: 21
+    base_branch: master
+    java_test_root: src/test/java
+    java_main_root: src/main/java
+    suite_temp_dir: suiteXmls/temp
+    suite_relative_prefix: suiteXmls
+    git_src_dir: src
+    compile_command:
+      - mvn
+      - -q
+      - clean
+      - install
+      - -DskipTests
+    branch_suffix: "-branch"
+
+  pg2_settlements_automation:
+    root: pg2_settlements_automation
+    java_version: 8
+    base_branch: master
+    java_test_root: test-automation/src/test/java
+    java_main_root: test-automation/src/main/java
+    suite_temp_dir: test-automation/testsuites/temp
+    suite_relative_prefix: test-automation/testsuites
+    git_src_dir: test-automation/src
+    compile_command:
+      - mvn
+      - -q
+      - clean
+      - install
+      - -DskipTests=true
+    branch_suffix: "-branch"
+
+  aoa-automation-qa:
+    root: aoa-automation-qa
+    java_version: 11
+    base_branch: EMI-QA-MASTER
+    java_test_root: src/test/java
+    java_main_root: src/main/java
+    suite_temp_dir: testsuite/temp
+    suite_relative_prefix: testsuite
+    git_src_dir: src
+    compile_command:
+      - mvn
+      - -q
+      - clean
+      - install
+      - -DskipTests
+    branch_suffix: "-branch"

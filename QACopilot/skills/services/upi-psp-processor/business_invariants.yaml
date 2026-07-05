@@ -1,0 +1,174 @@
+# Business Invariants — upi-psp-processor
+#
+# Ye rules EVERY generated test case mein enforce hone chahiye.
+# Severity: P0 = har test mein mandatory | P1 = happy-path mein mandatory | P2 = specific scenarios
+
+version: "1.0"
+service: upi-psp-processor
+
+invariants:
+
+  # ── Async transaction rules ───────────────────────────────────────────────
+
+  - id: INV-UPI-001
+    scope: all_payment_flows
+    severity: P0
+    rule: >
+      ProcessTxnV1 ke baad IMMEDIATELY TxnStatus assert nahi karna.
+      Transaction async hai — hamesha TxnStatus.executeUntilNotPending() call karo pehle.
+    why: "Immediate check → PENDING state milti hai → flaky test"
+    bad_pattern: |
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();
+    good_pattern: |
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();
+
+  # ── PPI Wallet specific rules ─────────────────────────────────────────────
+
+  - id: INV-UPI-002
+    scope: ppi_wallet_flow
+    severity: P0
+    rule: >
+      PPI Wallet tests mein merchant type UPIPPI_WALLET_ENABLED_MID use karo (jab WALLET_ON_UPI_RAILS_ENABLED = ON).
+      UPIPPI_WALLET_DISABLED_* MIDs sirf negative tests ke liye hain (blacklisted/flag-off).
+      Flag OFF scenarios ke liye UPIPPI_WALLET_ENABLED_FLAG_OFF_MID use karo.
+    why: >
+      Wrong merchant type → feature flag mismatch → test runtime pe fail hoga silently.
+      Merchant matrix: ENABLED/DISABLED x FLAG_ON/FLAG_OFF x WITH_LIMIT x COTP = 8+ variants.
+    merchant_matrix: |
+      UPIPPI_WALLET_ENABLED_MID                    → flag ON, wallet enabled, no CC
+      UPIPPI_WALLET_UPI_CC_ENABLED_MID             → flag ON, wallet + CC enabled
+      UPIPPI_WALLET_DISABLED_UPI_CC_ENABLED_MID    → flag ON, wallet DISABLED, CC enabled
+      UPIPPI_WALLET_DISABLED_UPI_CC_DISABLED_MID   → flag ON, both disabled
+      UPIPPI_WALLET_ENABLED_FLAG_OFF_MID           → flag OFF, wallet enabled (negative)
+      UPIPPI_WALLET_ENABLED_WITH_LIMIT_MID         → flag ON, wallet enabled with txn limit
+      UPIPPI_WALLET_ENABLED_COTP_MID               → flag ON, COTP flow
+
+  - id: INV-UPI-003
+    scope: ppi_wallet_flow
+    severity: P0
+    rule: >
+      FPO (FetchPaymentOption) mein "UPI_PPIWALLET" assert karo upiSubTypeMerchantEligibility mein.
+      "UPI_PPIWALLET" != "PPI_WALLET" — ye alag strings hain:
+        - PPI_WALLET: request body ka payerPaymentInstrument value
+        - UPI_PPIWALLET: FPO response mein upiSubTypeMerchantEligibility field ki value
+      Confuse mat karo.
+    bad_pattern: |
+      Assertions.assertThat(fpoJson.getString("body.upiSubTypeMerchantEligibility")).contains("PPI_WALLET");
+    good_pattern: |
+      Assertions.assertThat(fpoJson.getString("body.upiSubTypeMerchantEligibility")).contains("UPI_PPIWALLET");
+      Assertions.assertThat(fpoJson.getString("body.upiSubTypeMerchantEligibilityAddnPay")).doesNotContain("UPI_PPIWALLET");
+
+  - id: INV-UPI-004
+    scope: ppi_wallet_flow
+    severity: P1
+    rule: >
+      PPI Wallet collect flow mein payerAccount paytm wallet VPA format mein hona chahiye.
+      ProcessTxnV1Request.Builder mein setPayerAccount() call mandatory hai.
+    good_pattern: |
+      ProcessTxnV1Request.Builder builder = new ProcessTxnV1Request.Builder(mid, txnToken, orderId, instaproxyRef)
+          .setPaymentMode("UPI")
+          .setAuthMode("USRPWD")
+          .setPayerAccount("9759417329@paytmwallet");  // PPI wallet VPA
+
+  - id: INV-UPI-005
+    scope: ppi_wallet_flow
+    severity: P1
+    rule: >
+      PPI Wallet ke liye recAuth flow validate karna zaruri hai — yahi flow PG-4737 mein gate hota hai.
+      ProcessTxnV1Response mein bankForm.pageType="redirect", actionUrl non-null, method="POST" assert karo.
+    good_pattern: |
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getPageType()).isEqualTo("redirect");
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getRedirectForm().getActionUrl()).isNotNull();
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getRedirectForm().getMethod()).isEqualTo("POST");
+
+  - id: INV-UPI-006
+    scope: ppi_wallet_flow
+    severity: P1
+    rule: >
+      Negative test (wallet blacklisted / flag off) mein FPO response mein UPI_PPIWALLET
+      present NAHI hona chahiye. Assert doesNotContain.
+    good_pattern: |
+      // When UPIPPI_WALLET_DISABLED_* merchant or FLAG_OFF merchant:
+      Assertions.assertThat(fpoJson.getString("body.upiSubTypeMerchantEligibility")).doesNotContain("UPI_PPIWALLET");
+
+  # ── Feature flag rules ────────────────────────────────────────────────────
+
+  - id: INV-UPI-007
+    scope: feature_flag_tests
+    severity: P1
+    rule: >
+      FF4J flag "enable.orderpay.ppi.wallet.validation" ka state merchant type se infer hota hai.
+      *_FLAG_OFF_MID merchants = flag disabled scenario.
+      *_ENABLED_MID / *_DISABLED_MID merchants = flag enabled scenario.
+      Alag ff4j toggle karne ki zarurat nahi — merchant type hi flag state represent karta hai.
+    why: "FF4J flags test environment mein merchant-level preconfigured hain"
+
+  # ── General UPI PSP rules ─────────────────────────────────────────────────
+
+  - id: INV-UPI-008
+    scope: all_payment_flows
+    severity: P0
+    rule: >
+      Label.UPIPG2FF4JCONFIGUSER user hi PPI wallet tests ke liye use karo.
+      Generic Label.BASIC user PPI wallet tests mein eligible nahi hai.
+    good_pattern: "User user = userManager.getForRead(Label.UPIPG2FF4JCONFIGUSER);"
+
+  - id: INV-UPI-009
+    scope: all_upi_flows
+    severity: P0
+    rule: >
+      UPI PSP tests mein orderId hamesha unique generate karo — hardcode mat karo.
+      Parallel execution mein duplicate orderId → runtime failure.
+    bad_pattern: 'String orderId = "TEST_ORDER_123";'
+    good_pattern: "String orderId = CommonHelpers.generateOrderId();"
+
+  # ── Non-ReqAuth (PPBL / COTP) specific rules ─────────────────────────────
+
+  - id: INV-UPI-010
+    scope: non_reqauth_ppi_wallet_flow
+    severity: P0
+    rule: >
+      Non-ReqAuth PPI wallet flow (PPBL path) mein ProcessTxnV1Response ka bankForm
+      redirect NAHI hota — pageType="redirect" assert mat karo.
+      Correct assertion: resultInfo.resultStatus="S" aur resultCode="SUCCESS".
+      Log validation: LogsValidationHelper se verify karo ki "authRequestType":"REQ_AUTH" absent hai.
+      COTP merchant: UPIPPI_WALLET_ENABLED_COTP_MID use karo (MDR_FEE_ON_UPI_SUBTYPE nahi).
+      PPI wallet VPA: payerAccount="9759417329@paytmwallet" (@paytm nahi).
+    why: >
+      Non-reqauth path PPBL (Paytm Bank) se seedha process hota hai — koi bank redirect nahi.
+      @paytmwallet != @paytm — wrong VPA = txn eligible nahi hogi.
+      bankForm assertions sirf reqauth (Axis/YES Bank 3P) tests ke liye valid hain.
+    bad_pattern: |
+      // WRONG for non-reqauth:
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getPageType()).isEqualTo("redirect");
+      // Also WRONG: @paytm instead of @paytmwallet
+      .setPayerAccount("9759417329@paytm")
+    good_pattern: |
+      // Merchant for PPI wallet COTP:
+      String mid = Constants.MerchantType.UPIPPI_WALLET_ENABLED_COTP_MID.getId();
+
+      // PPI wallet VPA — @paytmwallet, not @paytm:
+      ProcessTxnV1Request processTxnV1Request = new ProcessTxnV1Request.Builder(
+              mid, txnToken, orderId, "PTM" + orderId)
+          .setPaymentMode("UPI")
+          .setAuthMode("USRPWD")
+          .setPayerAccount("9759417329@paytmwallet")
+          .build();
+      ProcessTxnV1Response ptcResponse = NativeHelpers.executeProcessTxnV1(processTxnV1Request);
+
+      // Assert direct SUCCESS — no bankForm redirect:
+      Assertions.assertThat(ptcResponse.getBody().getResultInfo().getResultStatus()).isEqualTo("S");
+      Assertions.assertThat(ptcResponse.getBody().getResultInfo().getResultCode()).isEqualTo("SUCCESS");
+
+      // Log check — REQ_AUTH must be absent:
+      String logs = LogsValidationHelper.verifyLogsOnPod(
+              PG2LogsValidationHelper.setEnvService.theia_facade, orderId, "ACQUIRING_PAY_ORDER");
+      Assertions.assertThat(logs).doesNotContain("\"authRequestType\":\"REQ_AUTH\"");
+
+      // TxnStatus — always poll before asserting:
+      TxnStatus txnStatus = new TxnStatus(mid, orderId);
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();

@@ -1,0 +1,99 @@
+# java-api-index.yaml — upi-psp-processor
+# All paths relative to pgp_automation/src/main/java
+
+# Service-specific API wrapper classes
+api_classes:
+  - com/paytm/api/UpiPspProcessor.java
+  - com/paytm/api/StaticQrUpiPSP.java
+  - com/paytm/api/upipsp/externalOrderPayUPIPspDTO/OrderPayUpiPsp.java
+  - com/paytm/api/upipsp/externalOrderPayUPIPspDTO/OrderPayUpiPspRequest.java
+  - com/paytm/api/upipsp/UpiPspConsultFee.java
+  - com/paytm/api/AxisBankMockApi.java
+  - com/paytm/api/TxnStatus.java
+  - com/paytm/api/nativeAPI/InitTxn.java
+  - com/paytm/api/nativeAPI/FetchPaymentOption.java
+  - com/paytm/api/nativeAPI/FetchPaymentOptionV2.java
+  - com/paytm/api/nativeAPI/FetchPaymentOptionV5.java
+  - com/paytm/api/Instaproxy/ReqAuthUPICreateOrder.java
+  - com/paytm/api/qr/GenerateQR.java
+  - com/paytm/api/theia/FetchQRPaymentDetails.java
+
+# Service-specific DTO / request classes
+dto_classes:
+  - com/paytm/dto/upiIntent/staticQR/StaticQrUpiPSPRequest.java
+  - com/paytm/dto/upiIntent/staticQR/Response/StaticQrUpiPSPResponse.java
+  - com/paytm/dto/UPIIntentRequestDTO.java
+  - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+  - com/paytm/dto/NativeDTO/InitTxn/response/InitTxnResponseDTO.java
+  - com/paytm/dto/NativeDTO/FetchPaymentOptionsDTO/FetchPaymentOptionsDTO.java
+  - com/paytm/dto/NativeDTO/FetchPaymentOptionsDTO/response/FetchPaymentOptResponseDTO.java
+  - com/paytm/dto/NativeDTO/FetchQRPaymentDetailsDTO/FetchQRPaymentDetailsDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/dto/processTransactionV1/ProcessTxnV1Request.java
+  - com/paytm/dto/processTransactionV1/response/ProcessTxnV1Response.java
+
+# Service-specific helper classes
+helper_classes:
+  - com/paytm/apphelpers/PGPHelpers.java
+  - com/paytm/apphelpers/QRHelper.java
+  - com/paytm/apphelpers/CommonHelpers.java
+  - com/paytm/apphelpers/LogsValidationHelper.java
+  - com/paytm/apphelpers/PG2LogsValidationHelper.java
+  - com/paytm/apphelpers/NativeHelpers.java
+
+# Shared framework classes
+shared_classes:
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/base/test/User.java
+  - com/paytm/LocalConfig.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/pages/CashierPageFactory.java
+  - com/paytm/pages/CheckoutPage.java
+  - com/paytm/pages/ResponsePage.java
+
+# FF4J / Feature flags
+feature_flag_classes:
+  - com/paytm/utils/ff4j/FF4JFlags.java
+
+# Autumn framework base classes
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+# Test classes (pgp_automation/src/test/java)
+test_classes:
+  - scripts/api/UPI/UpiPspProcessorTests.java
+  - scripts/api/UpiPsp/ExternalOrderPayTest.java
+  - scripts/api/UpiPsp/StaticQrE2ETxn.java
+  - scripts/api/UpiPsp/UpiPspConsultFeeTest.java
+  - scripts/UPI/OfflineUpi/UpiPspValidateVpaTest.java
+  - scripts/UPI/OnlineUpi/AllowedTpapCloseOrderTests.java
+  - scripts/api/UPI/BlockCollectRequest.java
+  - scripts/api/UPI/UPICollectTransactionPG2.java
+  - scripts/api/UPI/UpiPPIWallet.java
+  - scripts/api/UPI/UpiLite.java
+  - scripts/api/theia/FetchPspAppsTests.java
+  - scripts/api/theia/FetchUPIOptionsTests.java
+  - scripts/api/theia/TheiaApiQrCreateTest.java
+
+# Impl-time subset (TestImplAgent first pass)
+minimal:
+  api_classes:
+    - com/paytm/api/UpiPspProcessor.java
+    - com/paytm/api/upipsp/externalOrderPayUPIPspDTO/OrderPayUpiPspRequest.java
+    - com/paytm/api/TxnStatus.java
+    - com/paytm/api/nativeAPI/InitTxn.java
+    - com/paytm/api/nativeAPI/FetchPaymentOption.java
+  dto_classes:
+    - com/paytm/dto/upiIntent/staticQR/StaticQrUpiPSPRequest.java
+    - com/paytm/dto/upiIntent/staticQR/Response/StaticQrUpiPSPResponse.java
+    - com/paytm/dto/UPIIntentRequestDTO.java
+    - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+    - com/paytm/dto/NativeDTO/InitTxn/response/InitTxnResponseDTO.java
+  helper_classes:
+    - com/paytm/apphelpers/PGPHelpers.java
+    - com/paytm/apphelpers/CommonHelpers.java
+    - com/paytm/apphelpers/LogsValidationHelper.java
+    - com/paytm/apphelpers/PG2LogsValidationHelper.java

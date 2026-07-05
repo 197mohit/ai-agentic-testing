@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
+<suite name="PG-7627" verbose="1">
+
+    <test name="PG-7627-Tests">
+        <classes>
+            <class name="scripts.billingEnrichment.BillingDataEnrichmentNativeTest">
+                <methods>
+                    <include name="testCCTxn_FF4JOn_Pin560001_PartialBilling_TxnSucceeds"/>
+                    <include name="testCCTxn_FF4JOn_Pin560001_PartialBilling_EnrichedInAcquiringLog"/>
+                    <include name="testCCTxn_FF4JOff_Pin560001_PartialBilling_NoEnrichmentInLog"/>
+                    <include name="testCCTxn_FF4JOn_Pin400001_MerchantCityMumbai_StateCountryEnriched_CityNotOverwritten"/>
+                    <include name="testCCTxn_FF4JOn_Pin999999_LookupMiss_TxnSucceeds_NoCityEnriched"/>
+                    <include name="testCCTxn_FF4JOn_InitTxnEmailOnly_BillingEmailPropagatedInAcquiringLog"/>
+                    <include name="testNBTtxn_FF4JOn_Pin560001_PartialBilling_SkipsEnrichment"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+
+</suite>

@@ -1,0 +1,109 @@
+# Business Invariants — pcf
+version: "1.0"
+service: pcf
+
+invariants:
+
+  - id: INV-PCF-001
+    scope: all_pcf_flows
+    severity: P0
+    rule: >
+      TxnStatus.validateTxnAmount mein BASE txnAmount pass karo — total (base+fee) nahi.
+      Fee alag se chargeAmount field mein hota hai. Agar total pass kiya → amount mismatch assertion fail.
+    bad_pattern: |
+      txnStatus.validateTxnAmount("204.72");  // WRONG — this is base+fee total
+    good_pattern: |
+      txnStatus.validateTxnAmount("200");     // CORRECT — base amount only
+
+  - id: INV-PCF-002
+    scope: upi_psp_dqr_pcf
+    severity: P0
+    rule: >
+      StaticQrUpiPSPRequest mein txnAmountinUpiPspRequest = txnAmount + payerPaymentInstrumentFee.
+      Dono amounts alag fields mein set hote hain — exact arithmetic match hona chahiye.
+      Mismatch → resultCode != SUCCESS → test fail.
+    bad_pattern: |
+      String txnAmountinUpiPspRequest = "200";   // WRONG — missing fee
+      String payerPaymentInstrumentFee = "4.72";
+    good_pattern: |
+      String txnAmount = "200";
+      String payerPaymentInstrumentFee = "4.72";
+      String txnAmountinUpiPspRequest = "204.72";  // 200 + 4.72
+
+  - id: INV-PCF-003
+    scope: wallet_ppi_pcf
+    severity: P0
+    rule: >
+      Wallet PCF test mein payment se pehle wallet mein txnAmount + convFee load karna MANDATORY hai.
+      Balance short hone par checkout silently fail hota hai (no wallet balance error in response).
+    good_pattern: |
+      double convFee = convenienceFeeCalculatorOld(txnAmount, 0.0,
+          Double.parseDouble(PostCovEnhance.pcf_wallet), "PPI");
+      WalletHelpers.modifyBalance(user,
+          Double.valueOf(CommonHelpers.doubleToTwoDigitAfterDecimalPoint(txnAmount + convFee)));
+
+  - id: INV-PCF-004
+    scope: credit_card_debit_card_pcf
+    severity: P1
+    rule: >
+      fetchPCFDetailsNative aur fetchBinDetails dono se chargeAmount fetch karo aur cross-check karo.
+      chargeAmountBin == chargeAmountPCF hona chahiye — mismatch = fee config inconsistency.
+    good_pattern: |
+      Double chargeAmountBin = PcfHelpher.fetchTotalConvenienceChargesBIN(binResponse);
+      Double chargeAmountPCF = PcfHelpher.fetchTotalConvenienceChargesPCF(pcfJson, "CREDIT_CARD");
+      Assertions.assertThat(chargeAmountBin).isEqualTo(chargeAmountPCF);
+
+  - id: INV-PCF-005
+    scope: all_pcf_flows
+    severity: P0
+    rule: >
+      fetchPCFDetailsNative ka instId payment mode ke hisaab se alag hota hai — galat instId = null chargeAmount.
+      CC/DC → card network ("VISA"/"MASTER"); NB → bank code ("ICICI"/"HDFC");
+      UPI → "" (empty string, NOT null); Wallet → null.
+    bad_pattern: |
+      PcfHelpher.fetchPCFDetailsNative("UPI", "ICICI", txnToken, initTxnDTO);  // WRONG instId for UPI
+      PcfHelpher.fetchPCFDetailsNative("CREDIT_CARD", "", txnToken, initTxnDTO); // WRONG — needs card network
+    good_pattern: |
+      PcfHelpher.fetchPCFDetailsNative("CREDIT_CARD", "VISA", txnToken, initTxnDTO);
+      PcfHelpher.fetchPCFDetailsNative("DEBIT_CARD", "VISA", txnToken, initTxnDTO);
+      PcfHelpher.fetchPCFDetailsNative("NET_BANKING", "ICICI", txnToken, initTxnDTO);
+      PcfHelpher.fetchPCFDetailsNative("UPI", "", txnToken, initTxnDTO);
+      pcfHelpher.validate_Fee_inPcfDetail(merchant, pcf_wallet, "BALANCE", "Paytm Balance", null);
+
+  - id: INV-PCF-006
+    scope: nb_pcf_icici_hybrid
+    severity: P1
+    rule: >
+      PPBL_NB_PCF merchant + ICICI NB → Hybrid flow use karo, NOT payBy(PayMode.NB, ...).
+      Hybrid flow: tabNetBanking().click() + dropdownNB().selectByValue("ICICI") + buttonPGPayNow().click().
+      dropdownNB() mein "ICICI" pass karo — "ICICI Bank" (space ke saath) galat hai.
+    bad_pattern: |
+      cashierPage.payBy(PayMode.NB, new PaymentDTO().setBankName("ICICI"));
+      cashierPage.dropdownNB().selectByValue("ICICI Bank");
+    good_pattern: |
+      cashierPage.tabNetBanking().click();
+      cashierPage.dropdownNB().selectByValue("ICICI");
+      cashierPage.buttonPGPayNow().click();
+
+  - id: INV-PCF-007
+    scope: mdr_pcf_flows
+    severity: P1
+    rule: >
+      MDR+PCF merchant use karne se pehle assertDynamicChargeTarget(merchant, "Y") aur assertConvFee(merchant, "Y") call karo.
+      Ye pref check karta hai — agar Y nahi hai toh PCF apply nahi hoga aur fee assert fail hoga silently.
+    good_pattern: |
+      PcfHelpher.assertDynamicChargeTarget(Constants.MerchantType.pcfMDR_PG2_RTDD, "Y");
+      PcfHelpher.assertConvFee(Constants.MerchantType.pcfMDR_PG2_RTDD, "Y");
+
+  - id: INV-PCF-008
+    scope: emi_pcf
+    severity: P1
+    rule: >
+      EMI PCF tests mein pcfMDR merchant use karo — pcfMDR_PG2_RTDD nahi.
+      fetchBinDetails EMI ke liye teen-argument version use karo (bin, payMode, emiType="CC_EMI").
+    bad_pattern: |
+      InitTxnDTO initTxnDTO = new InitTxnDTO.Builder(user.ssoToken(), Constants.MerchantType.pcfMDR_PG2_RTDD)
+      PcfHelpher.fetchBinDetails(initTxnDTO, txnToken, bin6, "EMI");  // missing emiType
+    good_pattern: |
+      InitTxnDTO initTxnDTO = new InitTxnDTO.Builder(user.ssoToken(), Constants.MerchantType.pcfMDR)
+      PcfHelpher.fetchBinDetails(initTxnDTO, txnToken, bin6, "EMI", "CC_EMI");

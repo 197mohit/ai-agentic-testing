@@ -1,0 +1,48 @@
+forbidden:
+
+  - id: NATIVE_MF_MISSING_AGG_MID
+    token: '"NATIVE_MF"'
+    except_if_also_present: "setAggrMid"
+    reason: >
+      NATIVE_MF without setAggrMid(aggMerchant.getId()) in InitTxnDTO → AGG routing
+      not enabled → split settlement not applied → peon misses splitSettlementInfo key.
+    message: >
+      NATIVE_MF InitTxnDTO mein setAggrMid() aur setMerchantKey() mandatory hain.
+    fix: |
+      // WRONG:
+      new InitTxnDTO.Builder(null, aggMerchant).setRequestType("NATIVE_MF").build();
+      // CORRECT:
+      new InitTxnDTO.Builder(null, aggMerchant)
+          .setRequestType("NATIVE_MF")
+          .setAggrMid(aggMerchant.getId())
+          .setMerchantKey(aggMerchant.getKey())
+          .setSplitSettlementInfo(splitSettlementInfo)
+          .build();
+
+  - id: NATIVE_MF_CHECKSUM_ADDED
+    token: "validateCheckSum"
+    apply_if_also_present: "NATIVE_MF"
+    reason: >
+      Checksum validation intentionally skipped for NATIVE_MF (PGP-28112).
+      Adding it will cause test failure.
+    message: >
+      NATIVE_MF mein validateCheckSum() mat lagao — intentionally skip hai (PGP-28112).
+    fix: |
+      // WRONG for NATIVE_MF:
+      responsePage.validateSplitSettlementInfo("AMOUNT").validateCheckSum(aggMerchant.getKey()).assertAll();
+      // CORRECT:
+      responsePage.validateSplitSettlementInfo("AMOUNT").assertAll();
+
+  - id: NATIVE_MF_WRONG_MERCHANT_IN_INITTXN
+    token: "MerchantType.ONLINE_SETTLEMENT)"
+    apply_if_also_present: "NATIVE_MF"
+    reason: >
+      InitTxnDTO must use ONLINE_SETTLEMENT_AGG (aggregator), not ONLINE_SETTLEMENT (child).
+      Child merchant in InitTxnDTO → AGG flow not triggered → split not applied.
+    message: >
+      NATIVE_MF InitTxnDTO mein ONLINE_SETTLEMENT_AGG use karo, ONLINE_SETTLEMENT nahi.
+    fix: |
+      // WRONG:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.ONLINE_SETTLEMENT)
+      // CORRECT:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.ONLINE_SETTLEMENT_AGG)

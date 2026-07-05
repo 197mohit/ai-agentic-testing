@@ -1,0 +1,360 @@
+{
+  "_java_to_tomcat": {"8": 8, "11": 9, "17": 9, "21": 9},
+  "_default_tomcat_version": 9,
+  "theia": {
+    "description": "Theia payment gateway UI service",
+    "java_version": 8,
+    "build_job": "Preprod-BnR/Build-theia",
+    "deploy_job": "Preprod-BnR/Deploy-theia-service-e2e",
+    "deploy_job_alt": "Preprod-BnR/Deploy-theia-service",
+    "env_param": "Profile",
+    "branch_param": "TheiaBranch"
+  },
+  "middleware": {
+    "description": "Middleware + Insta service",
+    "build_job": "Preprod-BnR/build-middleware",
+    "deploy_job": "Preprod-BnR/middleware+insta-service-e2e",
+    "deploy_job_alt": "Preprod-BnR/middleware+insta-service",
+    "env_param": "Profile",
+    "branch_param": "Branch_Middleware"
+  },
+  "insta": {
+    "description": "Insta payment service (deployed with middleware)",
+    "java_version": 8,
+    "build_job": "Preprod-BnR/build-insta",
+    "deploy_job": "Preprod-BnR/middleware+insta-service-e2e",
+    "deploy_job_alt": "Preprod-BnR/Deploy-insta-redirect-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch_INSTA"
+  },
+  "mapping-service": {
+    "description": "Mapping service",
+    "java_version": 17,
+    "build_job": "Preprod-BnR/build-mapping-service",
+    "deploy_job": "Preprod-BnR/Deploy-mapping-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "MappingBranch"
+  },
+  "payment-service": {
+    "description": "Core payment processing service",
+    "build_job": "Preprod-BnR/build-payment-service",
+    "deploy_job": "Preprod-BnR/payment-service",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "refund-service": {
+    "description": "Refund processing service",
+    "java_version": 21,
+    "build_job": "Preprod-BnR/build-refund-service",
+    "deploy_job": "Preprod-BnR/refund-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "saved-card": {
+    "description": "Saved card / tokenization service",
+    "java_version": 21,
+    "build_job": "Preprod-BnR/build-saved-card",
+    "deploy_job": "Preprod-BnR/Deploy-saved-card-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "SavedCardBranch"
+  },
+  "routing-engine": {
+    "description": "Payment routing engine",
+    "build_job": "Preprod-BnR/build_routing_engine",
+    "deploy_job": "Preprod-BnR/Deploy-routing-engine-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "routing_engine_branch"
+  },
+  "looper": {
+    "description": "Looper retry/scheduler service",
+    "build_job": "Preprod-BnR/build-looper",
+    "deploy_job": null,
+    "env_param": "Profile",
+    "branch_param": "LooperBranch"
+  },
+  "promo-service": {
+    "description": "Promo / offers service",
+    "build_job": "Preprod-BnR/build-promo-service",
+    "deploy_job": "Preprod-BnR/promo-service",
+    "env_param": "Profile",
+    "branch_param": "PromoBranch"
+  },
+  "subscription-service": {
+    "description": "Subscription / recurring payments service",
+    "java_version": 21,
+    "build_job": "Preprod-BnR/build-subscription-service",
+    "deploy_job": "Preprod-BnR/subscription-service-e2e",
+    "deploy_jobs": {
+      "21": "Preprod-BnR/Subscription-job-java21"
+    },
+    "deploy_job_alt": "Preprod-BnR/Subscription-job-java21",
+    "env_param": "Profile",
+    "branch_param": "SubscriptionBranch"
+  },
+  "merchant-adapter": {
+    "description": "Merchant adapter service",
+    "build_job": "Preprod-BnR/build-merchant-adapter-service",
+    "deploy_job": "Preprod-BnR/Deploy-merchant-adapter-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "api-gateway": {
+    "description": "API gateway service",
+    "java_version": 21,
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-api-gateway",
+    "deploy_job_alt": "Preprod-BnR/Deploy-api-gateway-common",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "ff4j": {
+    "description": "Feature flag (FF4J) service",
+    "java_version": 8,
+    "build_job": "Preprod-BnR/build-ff4j",
+    "deploy_job": "Preprod-BnR/ff4j-service",
+    "env_param": "Profile",
+    "branch_param": "ff4jBranch"
+  },
+  "communication-gateway": {
+    "description": "Communication / notification gateway",
+    "java_version": 17,
+    "build_job": "Preprod-BnR/communication-gateway",
+    "deploy_job": "Preprod-BnR/Deploy-communication-gateway-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "notification-queue": {
+    "description": "Notification queue handler",
+    "java_version": 17,
+    "build_job": "Preprod-BnR/notification-queue-handler",
+    "deploy_job": "Preprod-BnR/Deploy-notification-queue-handler-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "payment-post-processor": {
+    "description": "Payment post-processor service",
+    "build_job": "Preprod-BnR/build-payment-post-processor",
+    "deploy_job": "Preprod-BnR/Deploy-payment-post-processor-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "card-service": {
+    "description": "Card processing service",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-Card-Service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "bin-center": {
+    "description": "BIN center service",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-Bin-Center-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "asset-center": {
+    "description": "Asset center service",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-Asset-Center-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "coft": {
+    "description": "COFT (Card on File Tokenization) service",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-Coft-Center-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "facade-service": {
+    "description": "Facade / aggregation service",
+    "build_job": "Preprod-BnR/build-facade-service",
+    "deploy_job": "Preprod-BnR/facade-service",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "link-based": {
+    "description": "Link-based payment service",
+    "java_version": 21,
+    "build_job": "Preprod-BnR/build-link-based",
+    "deploy_job": "Preprod-BnR/link-based-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "merchant-pgpui": {
+    "description": "Merchant PGP UI dashboard",
+    "build_job": "Preprod-BnR/build_pgp_merchantpgpui",
+    "deploy_job": "Preprod-BnR/Deploy-pgp-merchantpgpui-node20-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "payment-option-service": {
+    "description": "Payment option / method selection service",
+    "java_version": 8,
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-PaymentOptionService-e2e",
+    "deploy_job_alt": "Preprod-BnR/Deploy-payment-option-service",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "upi-psp": {
+    "description": "UPI PSP processor service",
+    "build_job": "Preprod-BnR/build-upi-psp",
+    "deploy_job": "Preprod-BnR/upi-psp-processor-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "vanproxy": {
+    "description": "VAN proxy service",
+    "build_job": "Preprod-BnR/build-vanproxy",
+    "deploy_job": "Preprod-BnR/Deploy-vanproxy",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "fundproxy": {
+    "description": "Fund proxy service",
+    "build_job": "Preprod-BnR/build-fund-service",
+    "deploy_job": "Preprod-BnR/Deploy-fundproxy",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "offline-payment": {
+    "description": "Offline payment service",
+    "build_job": "Preprod-BnR/build-offline-payment-service",
+    "deploy_job": "Preprod-BnR/offline-payment-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "proxy-config": {
+    "description": "Proxy config service",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-proxy-config-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "affordability": {
+    "description": "Affordability / EMI service",
+    "build_job": null,
+    "deploy_job": "affordability_automation",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "checkoutjs": {
+    "description": "Checkout.js frontend",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/checkoutjs-deployui-e2e",
+    "deploy_job_alt": "Preprod-BnR/checkoutjs-deploy",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "config-server": {
+    "description": "Config server",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-config-server",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "deploy-all": {
+    "description": "Master job that deploys all services together",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-All-Services",
+    "env_param": "Profile",
+    "branch_param": "TheiaBranch"
+  },
+  "ff4j-fatjar": {
+    "description": "FF4j service (FatJar e2e deployment)",
+    "java_version": 8,
+    "build_job": null,
+    "deploy_job": "ff4j-service-fatJar-e2e",
+    "env_param": "Profile",
+    "branch_param": "ff4jBranch"
+  },
+  "pgproxy-notification": {
+    "description": "PG Proxy Notification service",
+    "java_version": 17,
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/Deploy-pgproxy-notification-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "merchant-status": {
+    "description": "Merchant Status service",
+    "java_version": 21,
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/merchant-status-service-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "payment-plus-app": {
+    "description": "PaymentPlus App UI",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/payment-plus-appui-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "merchantpgpui-client": {
+    "description": "MerchantPGPUI Client build + deploy",
+    "build_job": null,
+    "deploy_job": "Preprod-BnR/build-merchantpgpui-client-e2e",
+    "env_param": "Profile",
+    "branch_param": "Branch"
+  },
+  "pgp-ondemand": {
+    "description": "PGP on-demand test execution (MultiJob) — runs automation test suites against an environment",
+    "build_job": null,
+    "deploy_job": "PGP_OnDemand",
+    "env_param": "environment",
+    "branch_param": "BRANCH",
+    "env_choices": ["ite", "qa5", "qa8", "qa11", "qa12", "qa14", "staging"],
+    "extra_params": {
+      "SuiteFileName": "smoke_suite/smoke.xml",
+      "New_Execution": "true",
+      "TEST_CASE_RETRY_COUNT": "0",
+      "MAX_ELEMENT_LOAD_WAIT_TIME": "30",
+      "EmailReceivers": "PGTechQA@paytm.com",
+      "FAILED_BUILD_NUMBER": ""
+    }
+  },
+  "pgp-ondemand-regression": {
+    "description": "PGP regression test execution (MultiJob) — runs full regression suite against an environment",
+    "build_job": null,
+    "deploy_job": "PGP_OnDemand_Regression",
+    "env_param": "environment",
+    "branch_param": "BRANCH",
+    "env_choices": ["ite", "qa5", "qa8", "qa11", "qa12", "qa14", "staging"],
+    "extra_params": {
+      "SuiteFileName": "Passed_Suites/R1.xml",
+      "CROSS_JOB_TO_RUN": "PGP_OnDemand_Regression",
+      "New_Execution": "true",
+      "TEST_CASE_RETRY_COUNT": "0",
+      "MAX_ELEMENT_LOAD_WAIT_TIME": "30",
+      "EmailReceivers": "PGTechQA@paytm.com",
+      "FAILED_BUILD_NUMBER": ""
+    }
+  },
+  "pgp-midprefcheck": {
+    "description": "PGP MID preference pre-check — runs midcheck suite against an environment",
+    "build_job": null,
+    "deploy_job": "PGP_MIDPrefCheck",
+    "env_param": "environment",
+    "branch_param": "BRANCH",
+    "env_choices": ["ite", "qa5", "qa8", "qa11", "qa12", "qa14", "staging"],
+    "extra_params": {
+      "SuiteFileName": "prechecks/midcheck.xml"
+    }
+  },
+  "pgp-property-validator": {
+    "description": "PGP property validator — compares service configs between two environments (no branch param)",
+    "build_job": null,
+    "deploy_job": "PGP_PropertyValidator",
+    "env_param": "BaseEnv",
+    "branch_param": null,
+    "env_format": "pgp_{env}",
+    "env_choices": ["pgp_qa8", "pgp_ite", "pgp_qa5", "pgp_qa11", "pgp_qa12", "pgp_qa14", "pgp_staging"],
+    "extra_params": {
+      "TargetEnv": "ALL",
+      "Service_Specific_Comparison": "false",
+      "Service": "ALL"
+    }
+  }
+}

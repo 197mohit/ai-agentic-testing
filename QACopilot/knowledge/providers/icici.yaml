@@ -1,0 +1,73 @@
+_meta:
+  provider: ICICI
+  description: ICICI-specific QA rules — non-obvious behavior and mandatory assertion obligations
+  payment_modes: [NB, CC]
+  match_keywords: [icici, icicinb]
+  source: architecture_doc + skills/providers/netbanking/icici_nb.yaml
+  note: Constants and code templates are in skills/providers/ — this file covers rules and quirks only
+
+quirks:
+  - id: ICICI-Q-001
+    title: S2S Callback ORDERID = ESN, not orderId
+    rule: >
+      In S2S callback params, ORDERID must be externalSerialNo (ESN) returned by the bank —
+      NOT the pgp orderId. orderId goes in UDF_1. This is a known test bug source.
+    wrong: params.put("ORDERID", orderId)
+    correct: |
+      String esn = /* externalSerialNo from bank response */;
+      params.put("ORDERID", esn);
+      params.put("UDF_1", orderId);
+    flows: [S2S callback, non-QC]
+    priority: P0
+
+  - id: ICICI-Q-002
+    title: QC Callback ORDERID = orderId (opposite of S2S)
+    rule: >
+      For Quick Checkout (QC=Y) callback, ORDERID = orderId. This is the opposite of S2S.
+      Mixing these up causes callback validation failure.
+    correct: |
+      params.put("ORDERID", orderId);   // QC flow — orderId is correct here
+      params.put("UDF_1", orderId);
+    flows: [QC callback]
+    priority: P0
+
+  - id: ICICI-Q-003
+    title: ResponsePage and TxnStatus use different gateway constants
+    rule: >
+      ResponsePage.validateGatewayName() takes a string literal "ICICI".
+      TxnStatus.validateGatewayName() takes Constants.Gateway.ICICI.toString().
+      Using Gateway.ICICI.toString() on ResponsePage causes assertion failure.
+    wrong: responsePage.validateGatewayName(Gateway.ICICI.toString())
+    correct: |
+      responsePage.validateGatewayName("ICICI")                    // ResponsePage — string literal
+      txnStatus.validateGatewayName(Constants.Gateway.ICICI.toString())  // TxnStatus — enum
+    flows: [NB, CC]
+    priority: P1
+
+  - id: ICICI-Q-004
+    title: Bank constant for NB is ICICINB, not ICICI
+    rule: >
+      For Net Banking, TxnStatus.validateBankName() requires Constants.Bank.ICICINB —
+      not Constants.Bank.ICICI. Using ICICI instead of ICICINB causes assertion failure.
+    wrong: txnStatus.validateBankName(Constants.Bank.ICICI.toString())
+    correct: txnStatus.validateBankName(Constants.Bank.ICICINB.toString())
+    flows: [NB]
+    priority: P1
+
+mandatory_assertions:
+  - flow: NB
+    on: TxnStatus
+    assertions:
+      - validateGatewayName(Constants.Gateway.ICICI.toString())
+      - validateBankName(Constants.Bank.ICICINB.toString())
+      - validatePaymentMode("NB")
+      - AssertAll()
+
+  - flow: NB
+    on: ResponsePage
+    assertions:
+      - validateGatewayName("ICICI")
+      - validateBankName(Constants.Bank.ICICINB.toString())
+      - validatePaymentMode("NB")
+      - validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString())
+      - assertAll()

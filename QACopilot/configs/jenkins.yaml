@@ -1,0 +1,76 @@
+# Jenkins deployment integration — QACopilot side
+# Overridden by JENKINSMCP_ROOT env var for path, and by individual env vars for credentials.
+
+jenkinsmcp:
+  # Path to JenkinMCP repo checkout (relative to QACopilot cwd when workers run).
+  # Overridden by JENKINSMCP_ROOT env var.
+  root: "../JenkinMCP"
+
+jenkins:
+  # services.json key for the test job (resolved to deploy_job, e.g. PGP_OnDemand_Regression).
+  test_job: "pgp-ondemand-regression"
+
+  # Default QA environment when none is supplied by the run options or UI.
+  default_environment: "ite"
+
+  # Java version management.
+  # All supported Java versions — any value outside this list is rejected at validation time.
+  supported_java_versions: [8, 11, 17, 21]
+  # Fallback when services.json has no java_version for a service.
+  # Logs a WARNING so missing entries are visible and can be filled in.
+  default_java_version: 17
+  # Jenkins build parameter name for the JDK dropdown.
+  # Value format: java{version}  →  java8 | java17 | java21
+  # Matches the Active Choices dropdown visible in Jenkins UI.
+  java_param_name: "javaVersion"
+
+  # Jenkins build parameter name for the Jira ticket ID.
+  # QACopilot probes each deploy job's parameter list at build time; if this param
+  # is present it injects the ticket key (e.g. PG-7627), otherwise silently skips.
+  jira_id_param_name: "JIRA_ID"
+
+  # Tomcat version management — mirrors the java_version pattern above.
+  # All supported Tomcat versions — any value outside this list is rejected at validation time.
+  supported_tomcat_versions: [8, 9]
+  # Fallback when java_to_tomcat has no entry for a given java_version.
+  default_tomcat_version: 9
+  # Jenkins build parameter name for the Tomcat dropdown.
+  # Value format: tomcat-{version}  →  tomcat-8 | tomcat-9
+  # Note: uses a hyphen (unlike javaVersion which has none) — matches Jenkins UI exactly.
+  tomcat_param_name: "TomcatVersion"
+
+  # Derived mapping: java_version → tomcat_version.
+  # Used when services.json has no explicit tomcat_version for a service.
+  # Per-service override in services.json always wins over this map.
+  # To add a new mapping (e.g. Java 25 → Tomcat 11): add one line here, zero code changes.
+  java_to_tomcat:
+    8:  8
+    11: 9
+    17: 9
+    21: 9
+
+  # All valid QA environments (used by DeploymentParser validation).
+  valid_environments:
+    - qa1
+    - qa2
+    - qa3
+    - qa4
+    - qa5
+    - qa6
+    - qa7
+    - qa8
+    - qa9
+    - qa10
+    - qa11
+    - qa12
+    - ite
+    - preprod
+    - uat
+
+  # Timeouts in seconds.
+  deploy_timeout: 1800   # 30 min — per-service Jenkins deploy build
+  suite_timeout:  3600   # 60 min — TestNG suite execution
+  queue_timeout:  300    # 5  min — time to leave Jenkins build queue
+
+  # How often (seconds) JenkinsAgent polls PipelineManager for status.
+  poll_interval: 30

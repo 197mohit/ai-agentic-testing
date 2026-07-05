@@ -1,0 +1,102 @@
+# forbidden-tokens.yaml — dcc
+#
+# Scanner reads: token (required), apply_if_also_present, except_if_also_present,
+#                except_if_also_present_any.
+# Fields message/fix are documentation only.
+
+forbidden:
+
+  - id: DCC_DOMESTIC_CARD
+    token: "PaymentDTO.HDFC_CREDIT_CARD"
+    apply_if_also_present: "DCC_PG2"
+    reason: >
+      DCC tests require international cards. Domestic card (HDFC_CREDIT_CARD)
+      bypasses DCC page entirely — flow appears to work but DCC is never triggered.
+    message: >
+      DCC test mein domestic card mat use karo. INTERNATIONAL_ICICI_CREDIT_CARD use karo.
+    fix: |
+      // WRONG:
+      .setCardNum(PaymentDTO.HDFC_CREDIT_CARD)
+
+      // CORRECT:
+      .setCardNum(PaymentDTO.INTERNATIONAL_ICICI_CREDIT_CARD)
+
+  - id: DCC_MISSING_SUBMIT_JSON_FORM
+    token: "dccPage.selectCurrencyAndValidateConvenienceFee"
+    except_if_also_present: "submitJsonFormInBrowser"
+    reason: >
+      dccPage interaction requires submitJsonFormInBrowser first.
+      Skipping it causes NPE or interaction with wrong page state.
+    message: >
+      dccPage use se pehle NativeHelpers.submitJsonFormInBrowser(response.toString()) call karo.
+    fix: |
+      // WRONG:
+      ProcessTxnV1Response response = NativeHelpers.executeProcessTxnV1(request);
+      dccPage.selectCurrencyAndValidateConvenienceFee("USD");
+
+      // CORRECT:
+      ProcessTxnV1Response response = NativeHelpers.executeProcessTxnV1(request);
+      NativeHelpers.submitJsonFormInBrowser(response.toString());
+      dccPage.selectCurrencyAndValidateConvenienceFee("USD");
+
+  - id: DCC_MISSING_GATEWAY_ASSERT
+    token: "validateStatus(\"TXN_SUCCESS\")"
+    apply_if_also_present: "DCC_PG2"
+    except_if_also_present: "validateGatewayName(\"IICP\")"
+    reason: >
+      DCC TxnStatus must always validate gateway="IICP". Missing this assertion
+      means test does not confirm DCC routing actually happened.
+    message: >
+      DCC TxnStatus mein validateGatewayName("IICP") bhi add karo.
+    fix: |
+      // WRONG:
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();
+
+      // CORRECT:
+      txnStatus.validateStatus("TXN_SUCCESS").validateGatewayName("IICP").AssertAll();
+
+  - id: DCC_WRONG_LOG_FOR_CLOSE
+    token: '"alipayplus.acquiring.order.paymentNotify"'
+    apply_if_also_present: "isForceClose"
+    reason: >
+      Force-close DCC order generates closeNotify, not paymentNotify.
+      Wrong log string → assertion passes vacuously (log not found = no error).
+    message: >
+      DCC close order ke baad closeNotify log verify karo, paymentNotify nahi.
+    fix: |
+      // WRONG (for close order flow):
+      verifyPgProxyLogs(orderId, "alipayplus.acquiring.order.paymentNotify");
+
+      // CORRECT:
+      verifyPgProxyLogs(orderId, "alipayplus.acquiring.order.closeNotify");
+
+  - id: DCC_MCC_MERCHANT_CONFUSION
+    token: "MerchantType.MCC_MID"
+    apply_if_also_present: "DynamicCurrencyConversion"
+    reason: >
+      DCC tests use DCC_PG2_* merchants. MCC_MID is for Multi Currency Conversion —
+      completely different flow (no DCC page, uses FxEngine). Do not mix them.
+    message: >
+      DCC test mein MCC_MID merchant mat use karo — DCC_PG2_MDR ya DCC_PG2_PCF use karo.
+    fix: |
+      // WRONG for DCC:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.MCC_MID)
+
+      // CORRECT:
+      new InitTxnDTO.Builder(null, Constants.MerchantType.DCC_PG2_MDR)
+
+  - id: DCC_MISSING_EXECUTE_UNTIL_NOT_PENDING
+    token: "txnStatus.validateStatus"
+    apply_if_also_present: "DCC_PG2"
+    except_if_also_present: "executeUntilNotPending"
+    reason: >
+      DCC transactions are async — immediate TxnStatus check sees PENDING → flaky test.
+    message: >
+      DCC TxnStatus mein executeUntilNotPending() call karo validate se pehle.
+    fix: |
+      // WRONG:
+      txnStatus.validateStatus("TXN_SUCCESS");
+
+      // CORRECT:
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").validateGatewayName("IICP").AssertAll();

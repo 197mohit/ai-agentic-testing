@@ -1,0 +1,8 @@
+forbidden:
+  - token: "PGPBaseTest"
+    reason: Settlement automation is pg2, not pgp_automation.
+    message: Use com.scripts.SettlementsPG2 patterns.
+
+  - token: "OrderFactory"
+    reason: Use pg2 payment adapter for order creation.
+    message: See CreateOrderAndPayViaPaymentAdapter under com.paytm.pg2api.paymentAdapter.

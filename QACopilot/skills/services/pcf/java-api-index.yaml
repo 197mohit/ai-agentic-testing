@@ -1,0 +1,138 @@
+service: pcf
+
+entries:
+  # ── PcfHelpher ──────────────────────────────────────────────────────────────
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: fetchPCFDetailsNative
+    signature: "static JsonPath fetchPCFDetailsNative(String payMode, String instId, String txnToken, InitTxnDTO initTxnDTO)"
+    description: "Fetch PCF detail for a payment mode. instId: CC/DC=card network, NB=bank code, UPI='', Wallet=null"
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: fetchTotalConvenienceChargesPCF
+    signature: "static Double fetchTotalConvenienceChargesPCF(JsonPath jsonPath, String payMode)"
+    description: "Extract totalConvenienceCharges from FetchPcfDetail response. payMode: CREDIT_CARD, DEBIT_CARD, NET_BANKING, UPI, BALANCE, PAYTM_DIGITAL_CREDIT"
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: fetchTotalConvenienceChargesBIN
+    signature: "static Double fetchTotalConvenienceChargesBIN(JsonPath jsonPath)"
+    description: "Extract feeAmount + taxAmount from FetchBinDetail PCF response"
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: fetchBinDetails
+    signature: "static JsonPath fetchBinDetails(InitTxnDTO initTxnDTO, String txnToken, String bin, String payMode)"
+    description: "Fetch BinDetail for card PCF. Use 5-arg version for EMI: fetchBinDetails(..., payMode, emiType)"
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: validate_Fee_inPcfDetail
+    signature: "void validate_Fee_inPcfDetail(Constants.MerchantType merchantType, String pcf, String payMethod, String displayText, String instId)"
+    description: "Validate PCF fee amount in FetchPcfDetail response. instId=null for NB/UPI/Wallet; instId='HDFC' for CC from HDFC"
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: validate_BinDetail_pcf
+    signature: "void validate_BinDetail_pcf(JsonPath fetchBinsJson, String txnAmount, Double flatCommission, String cvvLength, String channelName, String cnMin)"
+    description: "Validate PCF fields in BinDetail response: feeAmount, taxAmount, totalTransactionAmount"
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: validateSuccessResponsePCFTxn
+    signature: "static void validateSuccessResponsePCFTxn(OrderDTO orderDTO, Constants.MerchantType merchantType, String payMode, Double chargeAmount)"
+    description: "Validate ResponsePage after PCF transaction: status, paymentMode, chargeAmount, checksum"
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: validateSuccessTxnStatusPCFTxn
+    signature: "static TxnStatus validateSuccessTxnStatusPCFTxn(OrderDTO orderDTO, String payMode, Double chargeAmount)"
+    description: "Call TxnStatus, executeUntilNotPending, and validate PCF txn fields. Returns TxnStatus for further use."
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: validatePCFTxn
+    signature: "void validatePCFTxn(TxnStatus order, Double percentCommission, Double flatCommission)"
+    description: "Validate FEE_AND_TAX_CHARGE_CHANNEL_INFO in BizOrderSearch. Uses Awaitility internally — don't add extra wait."
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: assertDynamicChargeTarget
+    signature: "static void assertDynamicChargeTarget(Constants.MerchantType merchantType, String prefValue)"
+    description: "Assert DYNAMIC_CHARGE_TARGET preference is 'Y' for MDR+PCF merchants. Call before test body."
+    compile_success_weight: 1.0
+
+  - java_class: PcfHelpher
+    package: scripts.Native
+    method_name: assertConvFee
+    signature: "static void assertConvFee(Constants.MerchantType merchantType, String prefValue)"
+    description: "Assert WithoutConvenienceFee preference is 'Y' for PCF-enabled merchants."
+    compile_success_weight: 1.0
+
+  # ── FetchPcfDetail ──────────────────────────────────────────────────────────
+  - java_class: FetchPcfDetail
+    package: com.paytm.api.nativeAPI
+    method_name: execute
+    signature: "Response execute()"
+    description: "Execute FetchPcfDetail API call. Returns response with body.consultDetails.[payMode].totalConvenienceCharges"
+    compile_success_weight: 1.0
+
+  - java_class: FetchPcfRequest
+    package: com.paytm.dto.NativeDTO.fetchPcfDetail
+    method_name: setHead
+    signature: "FetchPcfRequest setHead(Head head)"
+    description: "Set transaction head with txnToken for FetchPcfDetail request"
+    compile_success_weight: 1.0
+
+  # ── PostCovEnhance constants ────────────────────────────────────────────────
+  - java_class: PostCovEnhance
+    package: scripts
+    method_name: pcf_CC
+    signature: "static final String pcf_CC = '1.00'"
+    description: "PCF flat fee constant for Credit Card. Use Double.parseDouble(PostCovEnhance.pcf_CC)."
+    compile_success_weight: 1.0
+
+  - java_class: PostCovEnhance
+    package: scripts
+    method_name: pcf_DC_upTo10
+    signature: "static final String pcf_DC_upTo10 = '4.00'"
+    description: "PCF flat fee for Debit Card (txnAmount ≤ 100)"
+    compile_success_weight: 1.0
+
+  - java_class: PostCovEnhance
+    package: scripts
+    method_name: pcf_wallet
+    signature: "static final String pcf_wallet = '3.00'"
+    description: "PCF flat fee for Paytm Wallet/PPI"
+    compile_success_weight: 1.0
+
+  - java_class: PostCovEnhance
+    package: scripts
+    method_name: pcf_UPI_upTo10
+    signature: "static final String pcf_UPI_upTo10 = '6.00'"
+    description: "PCF flat fee for UPI (txnAmount ≤ 100)"
+    compile_success_weight: 1.0
+
+  - java_class: PostCovEnhance
+    package: scripts
+    method_name: pcf_NETBANKING_ICICI
+    signature: "static final String pcf_NETBANKING_ICICI = '1.20'"
+    description: "PCF flat fee for Net Banking (ICICI)"
+    compile_success_weight: 1.0
+
+  - java_class: PostCovEnhance
+    package: scripts
+    method_name: pcf_EMI_HDFC
+    signature: "static final String pcf_EMI_HDFC = '7.00'"
+    description: "PCF flat fee for EMI (HDFC)"
+    compile_success_weight: 1.0

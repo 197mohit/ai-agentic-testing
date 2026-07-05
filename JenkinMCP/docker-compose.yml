@@ -1,0 +1,29 @@
+services:
+  jenkins-mcp:
+    build:
+      context: ./jenkins-agent
+    container_name: jenkins-mcp-server
+    ports:
+      - "8000:8000"
+    environment:
+      SERVER_TRANSPORT: sse
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PORT: "8000"
+      JENKINS_URL: ${JENKINS_URL}
+      JENKINS_USER: ${JENKINS_USER}
+      JENKINS_API_TOKEN: ${JENKINS_API_TOKEN}
+      AWS_ACCOUNT_ID: ${AWS_ACCOUNT_ID}
+      PROTECTED_JOBS: ${PROTECTED_JOBS:-Preprod-BnR/Deploy-All-Services}
+      MAX_TRIGGERS_PER_MINUTE: ${MAX_TRIGGERS_PER_MINUTE:-10}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c",
+        "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    volumes:
+      - ./jenkins-agent/runs.db:/app/runs.db

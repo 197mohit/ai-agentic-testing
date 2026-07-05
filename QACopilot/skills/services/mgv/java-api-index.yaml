@@ -1,0 +1,43 @@
+# java-api-index.yaml — mgv
+#
+# Merchant Gift Voucher (MGV) — payment mode where merchant issues branded
+# gift vouchers to users. PaymentMode response value: "GIFT_VOUCHER".
+#
+# All paths relative to pgp_automation/src/main/java
+
+api_classes:
+  - com/paytm/api/TxnStatus.java
+
+dto_classes:
+  - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+  - com/paytm/dto/NativeDTO/InitTxn/response/InitTxnResponseDTO.java
+
+helper_classes:
+  - com/paytm/apphelpers/NativeHelpers.java
+  - com/paytm/apphelpers/PGPHelpers.java
+  - com/paytm/apphelpers/WalletHelpers.java
+  - com/paytm/apphelpers/SavedCardHelpers.java
+
+shared_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Minimal set for first-pass generation
+minimal:
+  api_classes:
+    - com/paytm/api/TxnStatus.java
+  dto_classes:
+    - com/paytm/dto/NativeDTO/InitTxn/InitTxnDTO.java
+  helper_classes:
+    - com/paytm/apphelpers/NativeHelpers.java
+    - com/paytm/apphelpers/PGPHelpers.java
+  shared_classes:
+    - com/paytm/dto/OrderFactory.java
+    - com/paytm/appconstants/Constants.java
+    - com/paytm/pages/CashierPage.java
+    - com/paytm/LocalConfig.java

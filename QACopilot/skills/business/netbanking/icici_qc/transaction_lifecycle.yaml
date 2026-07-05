@@ -1,0 +1,224 @@
+# Transaction Lifecycle — ICICI Quick Checkout Net Banking
+#
+# ICICI QC NB ke 3 distinct flows aur unka complete state machine.
+# Yeh card_acquiring se bilkul alag domain hai — instaproxy/NB ka internal protocol.
+#
+# Runtime usage:
+#   ContextTestAgent: Jira entity extraction ke baad applicable flow variants enumerate kare
+#   QAPlanAgent: har flow ke liye scenario matrix derive kare
+#
+# Retrieval keys: Quick Checkout, QC, ICICI NB, instaproxy, FEDID, REG, QCSTATUS, OTP
+
+domain: netbanking
+subdomain: icici_qc
+artifact: transaction_lifecycle
+version: "1.0"
+retrieval_keys:
+  - Quick Checkout
+  - QuickCheckout
+  - QC NB
+  - ICICI NB
+  - ICICI netbanking
+  - instaproxy
+  - FEDID
+  - QCSTATUS
+  - REG_REGISTRATION
+  - QCO
+  - QCP
+  - SPID
+  - quick checkout registration
+
+# ─────────────────────────────────────────────────────────────
+# Flow 1 — Quick Checkout Registration
+# ─────────────────────────────────────────────────────────────
+
+flows:
+
+  - id: QC-F01
+    name: registration
+    description: >
+      Customer pehli baar QC opt karta hai — normal NB transaction hoti hai
+      lekin bank saath mein QC setup bhi karta hai.
+      Success pe FEDID + TOKEN milta hai merchant ko.
+    trigger_params:
+      QC: "Y"
+      REG: "N"
+      mandatory_additional: [SESID, DEVID, CUSTID, SPID]
+    steps:
+      - merchant sends QC=Y + REG=N with normal NB params
+      - bank authenticates as normal shopping mall txn
+      - on success: bank registers customer for QC
+      - bank returns FEDID + TOKEN + QCSTATUS + QCMSG alongside normal txn params
+    terminal_states:
+      success:
+        QCSTATUS: "Y"
+        response_params: [FEDID, TOKEN, QCSTATUS, QCMSG]
+        note: "FEDID aur TOKEN tabhi aate hain jab registration SUCCESS ho"
+      failure:
+        QCSTATUS: "N"
+        response_params: [QCSTATUS, QCMSG]
+        note: "FEDID aur TOKEN NAHI aate failed registration mein — sirf QCSTATUS + QCMSG"
+      silent_fallback:
+        condition: "Required params missing/invalid ya QC=N"
+        behavior: "Treated as normal shopping mall transaction — koi error nahi"
+        note: "Bank silently ignores QC flag aur processes as regular NB"
+    critical_invariant: >
+      Failed registration ke response mein FEDID aur TOKEN absent hona
+      zaroori hai. Agar present hain → security bug.
+
+  - id: QC-F02
+    name: subsequent_otp_bank_page
+    description: >
+      Registered QC user ka subsequent transaction.
+      OTP bank ke apne page pe show hota hai — merchant control nahi karta.
+    prerequisite: "QC-F01 completed successfully (FEDID + TOKEN obtained)"
+    trigger_params:
+      QC: "Y"
+      REG: "Y"
+      mandatory_additional: [FEDID, TOKEN, SESID, DEVID, CUSTID, SPID]
+    steps:
+      - merchant sends QC=Y + REG=Y + FEDID + TOKEN
+      - bank validates extra params
+      - on validation success: QC payment page with OTP shown directly
+      - on validation failure: SILENT fallback to normal shopping mall auth screen
+      - after payment: QCSTATUS + QCMSG in response
+    terminal_states:
+      success:
+        QCSTATUS: "Y"
+        response_params: [QCSTATUS, QCMSG]
+        note: "QCSTATUS=Y confirms QC flow was used"
+      failure:
+        QCSTATUS: "N"
+        response_params: [QCSTATUS, QCMSG]
+      silent_fallback:
+        condition: "FEDID/TOKEN invalid, params missing, merchant not enabled, QC disabled"
+        behavior: "User sees normal bank auth screen — NO error to merchant"
+        note: >
+          Merchant ko pata hi nahi chalta ki QC flow nahi chala.
+          Yeh OTP-on-Merchant-Page se fundamentally different hai.
+    critical_invariant: >
+      Validation failure pe SILENT fallback hota hai — error response NAHI.
+      Test mein: normal auth screen dikhna chahiye, error page nahi.
+
+  - id: QC-F03
+    name: subsequent_otp_merchant_page
+    description: >
+      Registered QC user ka subsequent transaction.
+      OTP merchant ke apne page pe — 2-step process.
+      Bank QC disabled ho toh EXPLICIT ERROR aata hai (silent fallback NAHI).
+    prerequisite: "QC-F01 completed successfully (FEDID + TOKEN obtained)"
+    sub_flows:
+
+      - id: QC-F03a
+        name: otp_generation
+        trigger_params:
+          MD: "QCO"
+          mandatory: [FEDID, TOKEN, SPID]
+          optional: [ACNO]
+        steps:
+          - merchant sends MD=QCO + FEDID + TOKEN
+          - bank validates params
+          - on success: OTP triggered to customer mobile
+          - bank returns STATUS + MESSAGE + TRANID + optional ACC_NUM
+        terminal_states:
+          success:
+            STATUS: "SUCCESS"
+            response_params: [STATUS, MESSAGE, TRANID, ACC_NUM]
+            note: "TRANID mandatory — step 2 mein use hota hai"
+          failure:
+            STATUS: "FAILED"
+            response_params: [STATUS, MESSAGE]
+          explicit_error:
+            condition: "QC disabled by bank/customer OR merchant not enabled"
+            behavior: "ERROR message returned — normal NB fallback NAHI"
+            note: "OTP-bank-page se yahan yeh fundamental difference hai"
+
+      - id: QC-F03b
+        name: otp_validation_and_payment
+        prerequisite: "QC-F03a SUCCESS with TRANID"
+        trigger_params:
+          MD: "QCP"
+          mandatory: [FEDID, TOKEN, TRANID, OTP, SPID]
+          optional: [ACNO]
+        steps:
+          - merchant sends MD=QCP + FEDID + TOKEN + TRANID + OTP
+          - bank validates all params
+          - payment processed
+          - bank returns STATUS + MESSAGE + BID
+        terminal_states:
+          success:
+            STATUS: "SUCCESS"
+            response_params: [STATUS, MESSAGE, BID]
+            note: "BID = unique bank payment reference number"
+          failure:
+            STATUS: "FAILED"
+            response_params: [STATUS, MESSAGE]
+        critical_params:
+          TRANID:
+            source: "QC-F03a response"
+            note: "Step 1 ka TRANID step 2 mein use hona zaroori — different TRANID = failure"
+          OTP:
+            max_length: 6
+            note: "Customer ne enter kiya OTP"
+
+# ─────────────────────────────────────────────────────────────
+# Flow 4 — Tracking and Verification
+# ─────────────────────────────────────────────────────────────
+
+  - id: QC-F04
+    name: verify_and_tracking
+    description: >
+      Har QC transaction ke liye Verify URL call mandatory hai.
+      Merchant services sirf verification response ke basis pe provide kare.
+      Yeh NB ka S2S equivalent hai.
+    trigger_params:
+      MD: "V"
+      QC: "Y"
+      mandatory: [PID, PRN, ITC, AMT, CRN, Pmt_Date]
+    terminal_states:
+      registration_verified:
+        QCSTATUS: "Y"
+        response_params: [FEDID, TOKEN, QCSTATUS, BID]
+      registration_not_done:
+        QCSTATUS: "N"
+        response_params: [QCSTATUS]
+        note: "FEDID, TOKEN absent when QCSTATUS=N"
+      subsequent_payment_verified:
+        response_params: [FEDID, TOKEN, BID, STATUS]
+    critical_invariant: >
+      Merchant MUST verify before providing service.
+      Callback response alone = untrusted. Verify URL = authoritative.
+    see_also: callback_validation.yaml
+
+# ─────────────────────────────────────────────────────────────
+# Disable conditions — cross-cutting
+# ─────────────────────────────────────────────────────────────
+
+disable_conditions:
+  bank_level_disable:
+    otp_bank_page: "Silent fallback to normal NB"
+    otp_merchant_page: "Explicit error returned"
+
+  customer_level_disable:
+    otp_bank_page: "Silent fallback to normal NB"
+    otp_merchant_page: "Explicit error returned"
+
+  merchant_not_enabled:
+    otp_bank_page: "Silent fallback to normal NB"
+    otp_merchant_page: "Explicit error returned"
+
+  missing_required_params:
+    otp_bank_page: "Silent fallback to normal NB"
+    otp_merchant_page: "Explicit error returned"
+
+# ─────────────────────────────────────────────────────────────
+# State machine summary
+# ─────────────────────────────────────────────────────────────
+
+state_machine:
+  qc_registration_states: [NOT_REGISTERED, REGISTERED]
+  transitions:
+    NOT_REGISTERED + QC=Y + REG=N + valid_params → payment + REGISTERED (QCSTATUS=Y)
+    NOT_REGISTERED + QC=Y + REG=N + invalid_params → payment + NOT_REGISTERED (silent)
+    REGISTERED + QC=Y + REG=Y + valid_params → QC_payment (OTP shown directly)
+    REGISTERED + QC=Y + REG=Y + invalid_params → normal_NB (silent, OTP-bank) or ERROR (OTP-merchant)

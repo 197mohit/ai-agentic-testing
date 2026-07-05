@@ -1,0 +1,40 @@
+golden_id: GT-006
+rank: 6
+class: scripts.EMI
+method: SuccessfulEBajajFNNONDBDABSOLUTEZERO
+domain: EMI
+scenario_type: positive
+lifecycle_steps:
+- Create a PGOnly order for BAJAJFN_MID merchant with transaction amount ₹8000
+- Build PaymentDTO with Bajaj Finserv credit card, 3-month EMI tenure, expiry 05/2525,
+  and explicitly null CVV
+- Submit EMI payment via CashierPage using the configured PaymentDTO
+- Authenticate on DirectBankOTPPage by submitting OTP '111111'
+- 'Assert all response page fields: status, gateway, bank name, payment mode, resp
+  code, currency, amount, mid, orderId'
+- Fetch transaction status via PGPHelpers API and parse response with JsonPath for
+  further assertions
+mandatory_assertions:
+- bankTxnId is NON_EMPTY
+- currency equals INR
+- MID matches orderDTO.getMID()
+- orderId matches orderDTO.getORDER_ID()
+- respMsg equals 'Txn Success'
+- respCode equals '01'
+- txnAmount matches orderDTO.getTXN_AMOUNT()
+- paymentMode equals 'EMI'
+- gatewayName equals 'BAJAJFN'
+- bankName equals 'BAJAJ FINSERV EMI CARD'
+- status equals 'TXN_SUCCESS'
+api_classes_used:
+- OrderFactory
+- PaymentDTO
+- PGPHelpers
+- Constants
+providers:
+- BAJAJ_FINSERV
+merchant_type: BAJAJFN_MID
+key_insight: The ABSOLUTE ZERO variant explicitly sets CVV to null, confirming that
+  Bajaj Finserv's EMI card flow bypasses CVV validation entirely — a critical security-boundary
+  distinction from standard card EMI flows that must be preserved across gateway upgrades.
+extracted_on: 2026-06-06

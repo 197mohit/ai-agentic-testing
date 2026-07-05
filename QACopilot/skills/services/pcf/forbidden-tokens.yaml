@@ -1,0 +1,119 @@
+# forbidden-tokens.yaml — pcf
+#
+# Scanner reads: token (required), apply_if_also_present, except_if_also_present,
+#                except_if_also_present_any.
+# Fields message/fix are documentation only.
+
+forbidden:
+
+  - id: TOTAL_AMOUNT_IN_TXNSTATUS_PCF
+    token: ".validateTxnAmount(txnAmountinUpiPspRequest)"
+    reason: >
+      TxnStatus.validateTxnAmount must receive BASE txnAmount, not txnAmountinUpiPspRequest
+      (which is base + convenience fee). Fee is tracked separately in chargeAmount.
+    message: >
+      TxnStatus.validateTxnAmount mein BASE txnAmount pass karo — total (base+fee) nahi.
+      Fee alag se chargeAmount field mein validate hota hai.
+    fix: |
+      // WRONG:
+      txnStatus.validateTxnAmount(txnAmountinUpiPspRequest);  // this is base + fee
+
+      // CORRECT:
+      txnStatus.validateTxnAmount(txnAmount);  // base only (e.g. "200")
+
+  - id: UPI_PCF_WRONG_INST_ID
+    token: "fetchPCFDetailsNative(\"UPI\", \""
+    except_if_also_present: "fetchPCFDetailsNative(\"UPI\", \"\")"
+    reason: >
+      UPI ka instId fetchPCFDetailsNative mein empty string "" hona chahiye.
+      Any non-empty instId (like "ICICI") → null chargeAmount returned.
+    message: >
+      fetchPCFDetailsNative UPI ke liye instId="" (empty) chahiye, bank code nahi.
+    fix: |
+      // WRONG:
+      PcfHelpher.fetchPCFDetailsNative("UPI", "ICICI", txnToken, initTxnDTO);
+
+      // CORRECT:
+      PcfHelpher.fetchPCFDetailsNative("UPI", "", txnToken, initTxnDTO);
+
+  - id: CC_PCF_EMPTY_INST_ID
+    token: "fetchPCFDetailsNative(\"CREDIT_CARD\", \"\")"
+    reason: >
+      Credit Card ke liye instId card network hona chahiye ("VISA" ya "MASTER"),
+      empty string nahi. Empty instId → null chargeAmountPCF returned.
+    message: >
+      fetchPCFDetailsNative CC ke liye instId="VISA" chahiye, "" (empty) nahi.
+    fix: |
+      // WRONG:
+      PcfHelpher.fetchPCFDetailsNative("CREDIT_CARD", "", txnToken, initTxnDTO);
+
+      // CORRECT:
+      PcfHelpher.fetchPCFDetailsNative("CREDIT_CARD", "VISA", txnToken, initTxnDTO);
+
+  - id: DC_PCF_EMPTY_INST_ID
+    token: "fetchPCFDetailsNative(\"DEBIT_CARD\", \"\")"
+    reason: "Debit Card instId must be card network (\"VISA\"), not empty string."
+    message: >
+      fetchPCFDetailsNative DC ke liye instId="VISA" chahiye, "" nahi.
+    fix: |
+      // WRONG:
+      PcfHelpher.fetchPCFDetailsNative("DEBIT_CARD", "", txnToken, initTxnDTO);
+
+      // CORRECT:
+      PcfHelpher.fetchPCFDetailsNative("DEBIT_CARD", "VISA", txnToken, initTxnDTO);
+
+  - id: NB_PCF_PAY_BY_WRONG_FLOW
+    token: "payBy(PayMode.NB"
+    apply_if_also_present: "PPBL_NB_PCF"
+    reason: >
+      PPBL_NB_PCF merchant ke saath payBy(PayMode.NB) mat use karo.
+      ICICI NB PCF ke liye Hybrid flow: tabNetBanking().click() + dropdownNB().selectByValue("ICICI").
+    message: >
+      PPBL_NB_PCF merchant + payBy(PayMode.NB) = wrong flow. Hybrid flow use karo.
+    fix: |
+      // WRONG:
+      cashierPage.payBy(PayMode.NB, new PaymentDTO().setBankName("ICICI"));
+
+      // CORRECT:
+      cashierPage.tabNetBanking().click();
+      cashierPage.dropdownNB().selectByValue("ICICI");
+      cashierPage.buttonPGPayNow().click();
+
+  - id: NB_PCF_WRONG_DROPDOWN_VALUE
+    token: "dropdownNB().selectByValue(\"ICICI Bank\")"
+    reason: "dropdownNB() ke liye value 'ICICI' hona chahiye — 'ICICI Bank' (space) invalid hai."
+    message: >
+      dropdownNB().selectByValue mein "ICICI" pass karo, "ICICI Bank" nahi.
+    fix: |
+      // WRONG:
+      cashierPage.dropdownNB().selectByValue("ICICI Bank");
+
+      // CORRECT:
+      cashierPage.dropdownNB().selectByValue("ICICI");
+
+  - id: EMI_PCF_WRONG_MERCHANT
+    token: "pcfMDR_PG2_RTDD"
+    apply_if_also_present: "PayMethodType.EMI"
+    reason: "EMI PCF tests mein pcfMDR merchant use karo, pcfMDR_PG2_RTDD nahi."
+    message: >
+      EMI PCF: pcfMDR_PG2_RTDD galat hai — pcfMDR use karo.
+    fix: |
+      // WRONG:
+      new InitTxnDTO.Builder(user.ssoToken(), Constants.MerchantType.pcfMDR_PG2_RTDD)
+
+      // CORRECT for EMI PCF:
+      new InitTxnDTO.Builder(user.ssoToken(), Constants.MerchantType.pcfMDR)
+
+  - id: EMI_PCF_MISSING_EMI_TYPE
+    token: "fetchBinDetails(initTxnDTO, txnToken"
+    apply_if_also_present: "PayMethodType.EMI"
+    except_if_also_present: "\"CC_EMI\""
+    reason: "EMI ke liye fetchBinDetails 5-argument version use karo with emiType='CC_EMI'."
+    message: >
+      EMI PCF mein fetchBinDetails ko emiType="CC_EMI" arg chahiye.
+    fix: |
+      // WRONG (missing emiType):
+      PcfHelpher.fetchBinDetails(initTxnDTO, txnToken, bin6, "EMI");
+
+      // CORRECT:
+      PcfHelpher.fetchBinDetails(initTxnDTO, txnToken, bin6, "EMI", "CC_EMI");

@@ -1,0 +1,30 @@
+# forbidden-tokens.yaml — mgv
+# Tokens that must NOT appear in generated MGV test code.
+
+forbidden_tokens:
+
+  # Wrong OrderFactory — MGV has its own builder, not a generic one
+  - token: "OrderFactory.NativeApp"
+    reason: "MGV Native uses OrderFactory.MGV_Native, not OrderFactory.NativeApp"
+
+  - token: "OrderFactory.PGOnly"
+    reason: "MGV tests use WalletOnly (UI) or MGV_Native (API), not OrderFactory.PGOnly"
+
+  # Wrong payment mode string
+  - token: "\"MGV\""
+    reason: "Response paymentMode is 'GIFT_VOUCHER', not 'MGV'"
+
+  - token: "validatePaymentMode(\"MGV\")"
+    reason: "Use validatePaymentMode(\"GIFT_VOUCHER\")"
+
+  # GiftVoucher setup missing — LLM sometimes skips MerchantUserIntersection setup
+  - token: "MGV_HYBRID, theme, user).build()"
+    reason: "Must add GiftVoucher via MerchantUserIntersection before createOrder; bare build() without voucher setup fails at runtime"
+
+  # Wrong MerchantType for MGV
+  - token: "MerchantType.PGOnly"
+    reason: "MGV tests require MGV_HYBRID, MGV_ADDNPAY, or MGV_AGGREGATOR — not PGOnly"
+
+  # Wrong import for GiftVoucher (there are two: test-scoped and util)
+  - token: "import scripts.GiftVoucher"
+    reason: "Use com.paytm.utils.merchant.GiftVoucher (main), not the test-package GiftVoucher"

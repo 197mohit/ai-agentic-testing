@@ -1,0 +1,169 @@
+# Business Invariants — UI (CheckoutJS)
+#
+# Ye rules EVERY generated test case mein enforce hone chahiye.
+# LLM inhe "what MUST be true" ke roop mein treat kare — optional nahi hain.
+#
+# Severity:
+#   P0 — Har test mein hona ZAROOR hai
+#   P1 — Happy-path aur standard flow tests mein mandatory
+#   P2 — Specific scenario tests mein mandatory
+
+version: "1.0"
+service: UI
+
+invariants:
+
+  # ── Page Object rules ─────────────────────────────────────────────────────
+
+  - id: INV-UI-001
+    scope: all_ui_flows
+    severity: P0
+    rule: >
+      CheckoutJS tests mein CashierPage NAHI use karna — woh Theia redirection ke liye hai.
+      CheckoutJS ke liye sirf CheckoutJsCheckoutPage use karo.
+    bad_pattern: "CashierPageFactory.getCashierPage(theme).payBy(...)"
+    good_pattern: |
+      CheckoutJsCheckoutPage checkoutPage = new CheckoutJsCheckoutPage();
+      checkoutPage.waitForCheckoutToLoad();
+      checkoutPage.selectUPI();  // ya selectCardPayment(), selectNB(), etc.
+
+  - id: INV-UI-002
+    scope: all_ui_flows
+    severity: P0
+    rule: >
+      ResponsePage.waitUntilLoads() void return karti hai — KABHI chain nahi karna.
+      Pehle variable banao, waitUntilLoads() call karo, fir alag line pe validate karo.
+    bad_pattern: "new ResponsePage().waitUntilLoads().validateStatus(\"TXN_SUCCESS\")"
+    good_pattern: |
+      ResponsePage responsePage = new ResponsePage(DriverManager.getDriver());
+      responsePage.waitUntilLoads();
+      responsePage.validateStatus("TXN_SUCCESS");
+      responsePage.assertAll();
+
+  # ── iFrame rules ──────────────────────────────────────────────────────────
+
+  - id: INV-UI-003
+    scope: element_js_flows
+    severity: P0
+    rule: >
+      ElementJS (merchant-embedded iFrame) mein interact karne se pehle
+      driver.switchTo().frame("paytmIframe") ZAROOR call karna.
+      Kaam ke baad driver.switchTo().defaultContent() se bahar aao.
+    bad_pattern: "checkoutPage.selectUPI()  // without frame switch"
+    good_pattern: |
+      DriverManager.getDriver().switchTo().frame("paytmIframe");
+      CheckoutJsCheckoutPage checkoutPage = new CheckoutJsCheckoutPage();
+      // ... interact
+      DriverManager.getDriver().switchTo().defaultContent();
+
+  # ── Async transaction rules ───────────────────────────────────────────────
+
+  - id: INV-UI-004
+    scope: all_payment_flows
+    severity: P0
+    rule: >
+      ResponsePage ke baad TxnStatus se final state ZAROOR confirm karna.
+      UI response page sufficient nahi hai — backend state different ho sakti hai.
+      TxnStatus.executeUntilNotPending() mandatory hai.
+    bad_pattern: |
+      // Sirf ResponsePage pe stop karna
+      responsePage.validateStatus("TXN_SUCCESS");
+      responsePage.assertAll();
+      // TxnStatus check missing → backend state unknown
+    good_pattern: |
+      responsePage.waitUntilLoads();
+      responsePage.validateStatus("TXN_SUCCESS");
+      responsePage.assertAll();
+      TxnStatus txnStatus = new TxnStatus(initTxnDTO.getBody().getMid(), orderId);
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString()).AssertAll();
+
+  # ── InitTxn rules ─────────────────────────────────────────────────────────
+
+  - id: INV-UI-005
+    scope: all_checkout_flows
+    severity: P0
+    rule: >
+      CheckoutJS tests InitTxn se start hote hain — directly checkout URL open karna invalid hai.
+      InitTxn se txnToken milta hai, wahi token checkout URL mein use hota hai.
+    good_pattern: |
+      InitTxnResponseDTO initTxnResponse = InitTxn.executeInitTxn(initTxnDTO);
+      String txnToken = initTxnResponse.getBody().getTxnToken();
+      String checkoutUrl = LocalConfig.PGP_HOST + "/theia/api/v1/showPaymentPage?mid="
+          + initTxnDTO.getBody().getMid() + "&txnToken=" + txnToken;
+      DriverManager.getDriver().get(checkoutUrl);
+
+  # ── EMI-specific rules ────────────────────────────────────────────────────
+
+  - id: INV-UI-006
+    scope: emi_flows
+    severity: P0
+    rule: >
+      EMI test generate karne se pehle FetchPayInstrument se available plans check karo.
+      Available plans ka count > 0 hona chahiye — agar 0 hain toh SkipException throw karo.
+      Hardcoded EMI tenure (jaise sirf "3 months") mat use karo — available plans pe depend karo.
+    good_pattern: |
+      // @BeforeClass ya test ke start mein
+      JsonPath plans = fetchPaymentOptions.getEmiPlans();
+      if (plans.getList("body.emiOption").isEmpty()) {
+          throw new SkipException("No EMI plans available for this merchant in current env");
+      }
+
+  - id: INV-UI-007
+    scope: emi_flows
+    severity: P1
+    rule: >
+      EMI transaction complete hone ke baad TxnStatus mein txnType=EMI ya emi_months validate karo.
+      Sirf TXN_SUCCESS assert karna insufficient hai — EMI-specific fields verify karne chahiye.
+
+  # ── Merchant type × payment mode rules ───────────────────────────────────
+
+  - id: INV-UI-008
+    scope: nb_flows
+    severity: P0
+    rule: >
+      NB ke liye merchant type selection critical hai — galat type = wrong cashier flow:
+      Generic NB    → MerchantType.PGOnly + OrderFactory.PGOnly + payBy(PayMode.NB, ...)
+      PCF ICICI NB  → MerchantType.PPBL_NB_PCF + OrderFactory.Hybrid(3 args: merchant, theme, user)
+                      + tabNetBanking().click() + dropdownNB().selectByValue("ICICI") + buttonPGPayNow()
+      KABHI PGOnly merchant ke saath Hybrid OrderFactory use NAHI karna.
+    bad_pattern: |
+      new OrderFactory.Hybrid(MerchantType.PGOnly, theme)  // WRONG — Hybrid needs PCF merchant + user arg
+    good_pattern: |
+      // For PCF NB:
+      OrderDTO orderDTO = new OrderFactory.Hybrid(MerchantType.PPBL_NB_PCF, theme, user).build();
+      // For standard NB:
+      OrderDTO orderDTO = new OrderFactory.PGOnly(MerchantType.PGOnly, theme).build();
+
+  # ── User label rules ──────────────────────────────────────────────────────
+
+  - id: INV-UI-009
+    scope: all_flows
+    severity: P1
+    rule: >
+      User.getLoginId() method exist nahi karta — user.mobNo() use karo.
+      Ye compile error deta hai — forbidden pattern hai.
+    bad_pattern: "user.getLoginId()"
+    good_pattern: "user.mobNo()"
+
+  # ── UPI-specific rules ────────────────────────────────────────────────────
+
+  - id: INV-UI-010
+    scope: upi_flows
+    severity: P1
+    rule: >
+      UPI Collect flow mein VPA enter karne ke baad bank app approval simulate karna hota hai.
+      Direct TXN_SUCCESS assert karna insufficient hai — UPI callback ya poll zaroor karo.
+
+  # ── Theme rules ───────────────────────────────────────────────────────────
+
+  - id: INV-UI-011
+    scope: all_ui_flows
+    severity: P1
+    rule: >
+      Theme parameter @Optional annotation se inject hoti hai — hardcode nahi karna.
+      Default theme "checkoutjs_web_revamp" use karo jab specific theme required na ho.
+    good_pattern: |
+      @Parameters({"theme"})
+      @Test
+      public void testMethod(@Optional("checkoutjs_web_revamp") String theme) { ... }

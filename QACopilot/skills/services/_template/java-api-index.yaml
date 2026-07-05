@@ -1,0 +1,48 @@
+# java-api-index.yaml — {SERVICE_NAME}
+#
+# Lists Java source files to inject into LLM prompts for this service.
+# All paths relative to their respective source roots.
+#
+# Loader injects files in order: api_classes → dto_classes → helper_classes → shared_classes → autumn_classes
+# Each file is capped at 300 lines. Missing files are skipped with a warning (no hard failure).
+
+# Service-specific API wrapper classes
+# (relative to pgp_automation/src/main/java)
+api_classes: []
+  # - com/paytm/api/YourServiceApi.java
+
+# Service-specific DTO / request-response classes
+# (relative to pgp_automation/src/main/java)
+dto_classes: []
+  # - com/paytm/dto/yourservice/YourServiceDTO.java
+
+# Service-specific helper / utility classes
+# (relative to pgp_automation/src/main/java)
+helper_classes: []
+  # - com/paytm/apphelpers/YourServiceHelper.java
+
+# Shared framework classes needed by ALL services — keep this list stable
+# (relative to pgp_automation/src/main/java)
+shared_classes:
+  - com/paytm/dto/PaymentDTO.java
+  - com/paytm/dto/OrderDTO.java
+  - com/paytm/dto/OrderFactory.java
+  - com/paytm/appconstants/Constants.java
+  - com/paytm/pages/CashierPage.java
+  - com/paytm/base/test/PGPBaseTest.java
+  - com/paytm/LocalConfig.java
+
+# Autumn framework base classes
+# (relative to autumn/autumn/src/main/java)
+autumn_classes:
+  - com/paytm/framework/api/BaseApi.java
+  - com/paytm/framework/api/BaseApiV2.java
+
+# Optional: compact subset for TestImplAgent (first-pass generation).
+# If omitted, loader auto-thins api/dto sections and skips autumn_classes.
+# minimal:
+#   api_classes: []
+#   dto_classes: []
+#   helper_classes: []
+#   shared_classes: []  # usually Constants + LocalConfig at minimum
+#   autumn_classes: []

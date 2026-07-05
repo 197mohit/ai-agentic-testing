@@ -1,0 +1,82 @@
+_meta:
+  domain: callback_semantics
+  description: S2S callback invariants — ESN mapping, HTTP status, TxnStatus confirmation
+  match_keywords: [callback, bankresponse, bank response, s2s, peon]
+  source: knowledge/providers/icici.yaml ICICI-Q-001 + knowledge/framework/assertion_patterns.yaml + GT-020 + GT-028 + GT-029
+  status: approved
+  written_by: Claude (derived from provider quirks + approved golden tests)
+  reviewed_by: ""
+
+invariants:
+  - id: CB-INV-001
+    rule: S2S callback ORDERID param = externalSerialNo (ESN) — NOT orderId
+    priority: P0
+    source: knowledge/providers/icici.yaml ICICI-Q-001 + architecture_doc
+    wrong: params.put("ORDERID", orderId)
+    correct: |
+      String esn = /* externalSerialNo from bank response */;
+      params.put("ORDERID", esn);
+    note: >
+      This is the most critical callback bug source. The bank expects ESN in ORDERID.
+      Using orderId here causes callback validation failure silently.
+
+  - id: CB-INV-002
+    rule: orderId goes in UDF_1 — not in ORDERID
+    priority: P0
+    source: knowledge/providers/icici.yaml ICICI-Q-001
+    correct: params.put("UDF_1", orderId)
+
+  - id: CB-INV-003
+    rule: Callback HTTP response status assertion must use isIn(200, 302, 500) — not isEqualTo(200)
+    priority: P0
+    source: knowledge/framework/assertion_patterns.yaml status_code_check
+    wrong: Assertions.assertThat(resp.getStatusCode()).isEqualTo(200)
+    correct: Assertions.assertThat(resp.getStatusCode()).isIn(200, 302, 500)
+    note: Bank callback endpoints may return 302 or 500 on success — strict 200 check will fail
+
+  - id: CB-INV-004
+    rule: Always verify TxnStatus after callback to confirm final transaction state
+    priority: P0
+    source: GT-020, GT-028, GT-029
+    note: >
+      Callback response (200/302/500) only confirms the callback was received.
+      It does not confirm the transaction was processed. Always follow with
+      TxnStatus.executeUntilNotPending() to verify final state.
+    assert_sequence:
+      - BankResponseServiceAPI.postBankResponse*(...)
+      - softly.assertThat(resp.getStatusCode()).isIn(200, 302, 500)
+      - txnStatus.executeUntilNotPending().validateStatus(TXN_SUCCESS).AssertAll()
+
+  - id: CB-INV-005
+    rule: QC callback ORDERID = orderId (opposite of S2S — different flow)
+    priority: P0
+    source: knowledge/providers/icici.yaml ICICI-Q-002
+    note: >
+      For Quick Checkout (QC=Y) flow, ORDERID = orderId. This is the OPPOSITE of S2S.
+      Do not apply CB-INV-001 to QC flows.
+    correct: |
+      params.put("ORDERID", orderId);   // QC only — orderId is correct here
+      params.put("UDF_1", orderId);
+
+flow_summary:
+  s2s_callback:
+    ORDERID: externalSerialNo (ESN)
+    UDF_1: orderId
+    http_assert: isIn(200, 302, 500)
+    followup: TxnStatus.executeUntilNotPending()
+  qc_callback:
+    ORDERID: orderId
+    UDF_1: orderId
+    http_assert: isIn(200, 302, 500)
+    followup: TxnStatus.executeUntilNotPending()
+
+test_obligations:
+  to_claim_full_coverage:
+    - "Set ORDERID = ESN (not orderId) for S2S"
+    - "Set UDF_1 = orderId"
+    - "Assert callback HTTP status with isIn(200, 302, 500)"
+    - "Verify TxnStatus after callback"
+  common_missing_assertions:
+    - "ORDERID = orderId (wrong for S2S) — silent failure"
+    - "Asserting HTTP 200 strictly — 302/500 callbacks silently fail test"
+    - "No TxnStatus check after callback — transaction state unverified"

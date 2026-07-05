@@ -1,0 +1,104 @@
+service: mcc
+version: "1.0"
+
+invariants:
+
+  - id: INV-MCC-001
+    scope: all_mcc_flows
+    severity: P0
+    rule: >
+      setCurrency("USD") in InitTxnDTO.Builder is MANDATORY to trigger MCC flow.
+      Without it, FxEngine is not called, mccPaymentInfo absent from FPO, and
+      mccSupported=false in ACQUIRING_CREATE_ORDER log. Test passes but MCC not exercised.
+    bad_pattern: |
+      new InitTxnDTO.Builder(null, Constants.MerchantType.MCC_MID).setTxnValue("100").build();
+    good_pattern: |
+      new InitTxnDTO.Builder(null, Constants.MerchantType.MCC_MID)
+              .setCurrency("USD").setTxnValue("100").build();
+
+  - id: INV-MCC-002
+    scope: all_mcc_flows
+    severity: P0
+    rule: >
+      MCC requires an international card (INTERNATIONAL_ICMC_CREDIT_CARD or
+      MCC_INTERNATIONAL_CREDIT_CARD). Domestic cards → internationalCardPayment=FALSE
+      in ACQUIRING_PAY_ORDER log → mcc=FALSE → MCC not applied.
+    bad_pattern: |
+      .setCardNum(PaymentDTO.HDFC_CREDIT_CARD)
+    good_pattern: |
+      .setCardNum(PaymentDTO.INTERNATIONAL_ICMC_CREDIT_CARD)
+
+  - id: INV-MCC-003
+    scope: mcc_fpo_validation
+    severity: P0
+    rule: >
+      FPO (FetchPaymentOptions) mccPaymentInfo block must be validated BEFORE ProcessTxnV1.
+      FxEngine is called at InitTxn time — if FX rates unavailable (FX0000 not returned),
+      mccPaymentInfo absent and test must fail early, not at payment step.
+    good_pattern: |
+      JsonPath fpoJson = PGPHelpers.isCheckoutJsV5FPOCalled(initTxnDTO.orderFromBody());
+      Assertions.assertThat(fpoJson.getString("body.mccPaymentInfo.foreignCurrencyCode"))
+              .isEqualTo("USD");
+
+  - id: INV-MCC-004
+    scope: mcc_log_validation
+    severity: P1
+    rule: >
+      FxEngine success is confirmed by log line "code=FX0000, message=Success".
+      mccServiceInstId must be "ICMCC1IN". fxProviderType must be "PYFX".
+      If any of these are absent, MCC routing failed silently.
+    good_pattern: |
+      Assertions.assertThat(logs).contains("code=FX0000, message=Success");
+      Assertions.assertThat(logs).contains("mccServiceInstId=ICMCC1IN");
+      Assertions.assertThat(logs).contains("fxProviderType=PYFX");
+
+  - id: INV-MCC-005
+    scope: mcc_add_collect
+    severity: P0
+    rule: >
+      MCC_ADD_COLLECT: setWalletType() must be called BEFORE modifyBalance().
+      Wallet type determines PC code (4814=FULLKYC, 7013=MINKYC) sent in UPI collect.
+      If wallet type not set first, walletRbiType will be wrong and payee-code check fails.
+    bad_pattern: |
+      WalletHelpers.modifyBalance(user, amount);
+      WalletHelpers.setWalletType(CustId, "PAYTM_PRIME_WALLET");  // WRONG order
+    good_pattern: |
+      WalletHelpers.setWalletType(CustId, "PAYTM_PRIME_WALLET");
+      WalletHelpers.modifyBalance(user, amount);
+
+  - id: INV-MCC-006
+    scope: mcc_add_collect
+    severity: P1
+    rule: >
+      MCC_ADD_COLLECT response: gateway="WALLET", paymentMode="PPI" (not CREDIT_CARD).
+      This is UPI AddNPay via wallet — not a card transaction.
+    bad_pattern: |
+      responsePage.validatePaymentMode("CREDIT_CARD").validateGatewayName("IICP");
+    good_pattern: |
+      responsePage.validatePaymentMode("PPI").validateGatewayName("WALLET");
+
+  - id: INV-MCC-007
+    scope: mcc_add_collect
+    severity: P1
+    rule: >
+      passThroughExtendInfo in ACQUIRING_PAY_ORDER log is Base64-encoded.
+      Must use PGPHelpers.Base64Decode() to read walletRbiType value.
+      Similarly for instaproxy extendInfo — two levels of Base64 decoding needed.
+    bad_pattern: |
+      Assertions.assertThat(logs).contains("walletRbiType");  // raw log search — wrong
+    good_pattern: |
+      String pt = logs.substring(logs.indexOf("passThroughExtendInfo") + 24,
+                                 logs.indexOf("\",\"virtualPaymentAddr\""));
+      Assertions.assertThat(PGPHelpers.Base64Decode(pt)).contains("\"walletRbiType\":\"FULL KYC\"");
+
+  - id: INV-MCC-008
+    scope: all_mcc_flows
+    severity: P1
+    rule: >
+      TxnStatus must call executeUntilNotPending() before any validate* call.
+      MCC transactions are async — immediate check returns PENDING.
+    bad_pattern: |
+      txnStatus.validateStatus("TXN_SUCCESS");
+    good_pattern: |
+      txnStatus.executeUntilNotPending();
+      txnStatus.validateStatus("TXN_SUCCESS").AssertAll();

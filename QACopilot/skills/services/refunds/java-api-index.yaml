@@ -1,0 +1,79 @@
+service: refunds
+
+entries:
+  - java_class: PGPHelpers
+    package: com.paytm.apphelpers
+    method_name: initiateRefundRequest
+    signature: "static void initiateRefundRequest(String mid, String merchantKey, String orderId, String refId, String refundAmount, String txnId, String postConvFlag)"
+    description: "Initiate sync refund. postConvFlag must be '' (empty string). refId = orderId by convention."
+    compile_success_weight: 1.0
+
+  - java_class: PGPHelpers
+    package: com.paytm.apphelpers
+    method_name: initiateAsyncRefund
+    signature: "static void initiateAsyncRefund(String mid, String merchantKey, String orderId, String refId, String txnId, String refundAmount, String txnType, String postConvFlag, Object extendedInfo)"
+    description: "Initiate async refund. txnType='REFUND', postConvFlag='', extendedInfo=null."
+    compile_success_weight: 1.0
+
+  - java_class: PGPHelpers
+    package: com.paytm.apphelpers
+    method_name: getRefundStatus
+    signature: "static RefundStatus getRefundStatus(String mid, String merchantKey, String orderId, boolean wait)"
+    description: "Fetch refund status. wait=true polls until settled. Returns RefundStatus for chain assertions."
+    compile_success_weight: 1.0
+
+  - java_class: PGPHelpers
+    package: com.paytm.apphelpers
+    method_name: validateRefundAllowedWithChecksum
+    signature: "static void validateRefundAllowedWithChecksum(String mid)"
+    description: "MANDATORY prerequisite — checks merchant is configured for refunds. Call in prerequisite: block."
+    compile_success_weight: 1.0
+
+  - java_class: RefundApi
+    package: com.paytm.api
+    method_name: executeAndReturn
+    signature: "Response executeAndReturn()"
+    description: "Execute direct RefundApi call. Constructor: RefundApi(mid, merchantKey, orderId, refId, refundAmount, txnId, postConvFlag)"
+    compile_success_weight: 1.0
+
+  - java_class: RefundStatus
+    package: com.paytm.api
+    method_name: validateSuccessRefund
+    signature: "RefundStatus validateSuccessRefund()"
+    description: "Assert STATUS=TXN_SUCCESS in refund status response. Chain with assertAll()."
+    compile_success_weight: 1.0
+
+  - java_class: RefundStatus
+    package: com.paytm.api
+    method_name: validateStatus
+    signature: "RefundStatus validateStatus(String status, int index)"
+    description: "Assert refund status at given index (0 = first refund). Chain with assertAll()."
+    compile_success_weight: 1.0
+
+  - java_class: RefundStatus
+    package: com.paytm.api
+    method_name: validatePAYMENTMODE
+    signature: "RefundStatus validatePAYMENTMODE(String paymentMode, int index)"
+    description: "Assert payment mode in refund record matches original transaction mode."
+    compile_success_weight: 1.0
+
+  - java_class: WalletPaymentConfirmation
+    package: com.paytm.api.wallet
+    method_name: confirmation
+    signature: "WalletPaymentConfirmation confirmation(String txnId)"
+    description: "Set txnId for wallet payment confirmation. MANDATORY before refund on WalletOnly transactions."
+    compile_success_weight: 1.0
+
+  - java_class: SyncRefund
+    package: com.paytm.api.refund
+    method_name: execute
+    signature: "Response execute()"
+    description: "Execute forced-sync refund. Constructor: SyncRefund(mid, merchantKey, orderId, refId, txnAmount, txnId). resultCode 601 = accepted."
+    compile_success_weight: 1.0
+
+  - java_class: RefundReversal
+    package: com.paytm.api
+    method_name: execute
+    signature: "Response execute()"
+    description: "Execute refund reversal (cancel initiated-but-not-settled refund). Constructor: RefundReversal(mid, merchantKey, orderId, refId)."
+    compile_success_weight: 1.0

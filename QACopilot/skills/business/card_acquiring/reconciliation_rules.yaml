@@ -1,0 +1,151 @@
+# Reconciliation Rules — Card Acquiring Domain
+#
+# Recon validity production scaling gate karta hai — payment success rate nahi.
+# Broken recon with green payment funnel is worse than delayed go-live.
+#
+# Runtime usage:
+#   QAPlanAgent: recon-specific test scenarios derive karne ke liye
+#   TestImplAgent: recon assertion logic — row count, match direction
+#
+# Retrieval keys: reconciliation, recon, settlement, Bank MIS, rapid recon, rollout gate
+
+domain: card_acquiring
+artifact: reconciliation_rules
+version: "1.0"
+retrieval_keys:
+  - reconciliation
+  - recon
+  - settlement
+  - Bank MIS
+  - rapid recon
+  - recon break
+  - settlement mismatch
+  - finance sign-off
+  - rollout gate
+
+# ─────────────────────────────────────────────────────────────
+# Core philosophy
+# ─────────────────────────────────────────────────────────────
+
+philosophy: >
+  Recon validity gates rollout scaling — payment success rate NAHI.
+  Green payment funnel with broken recon is worse than delayed go-live.
+  Settlement disputes bank MIS se days baad surface hote hain jab traffic scale ho chuka hota hai.
+
+# ─────────────────────────────────────────────────────────────
+# Reconciliation rules
+# ─────────────────────────────────────────────────────────────
+
+rules:
+
+  - id: RC-01
+    name: automated_recon_preferred
+    severity: P1
+    rule: >
+      Forward aur refund dono ke liye automated reconciliation preferred hai.
+      Manual recon scale nahi karta.
+    test_assertion: "Recon pipeline forward aur refund dono cover kare"
+
+  - id: RC-02
+    name: one_recon_row_per_success_txn
+    severity: P0
+    rule: >
+      Har successful forward transaction ke liye exactly 1 recon row honi chahiye.
+      0 rows = settlement miss.
+      2+ rows = double settlement (serious financial error).
+    test_assertion: >
+      Forward txn success ke baad Bank MIS mein exactly 1 matching row ho.
+    verification: "Business Owner se confirm karo during Phase 1 rollout"
+
+  - id: RC-03
+    name: one_recon_row_per_success_refund
+    severity: P0
+    rule: >
+      Har successful refund ke liye exactly 1 recon row honi chahiye.
+      2+ rows = double refund settlement.
+    test_assertion: >
+      Refund success ke baad Bank MIS mein exactly 1 matching refund row ho.
+    verification: "Business Owner se confirm karo during Phase 1 rollout"
+
+  - id: RC-04
+    name: bank_mis_no_orphan_txns
+    severity: P0
+    rule: >
+      Bank MIS mein koi aisi txn nahi honi chahiye jo PG records mein na ho.
+      Bank ke paas extra record = unaccounted settlement = recon break.
+    direction: "bank_has_record AND pg_does_not → recon break → investigate"
+    test_assertion: >
+      Bank MIS rows ka set ⊆ PG success records.
+      Koi bank-side orphan row allowed nahi.
+
+  - id: RC-05
+    name: pg_success_in_bank_mis
+    severity: P0
+    rule: >
+      PG mein SUCCESS marked txn Bank MIS mein present honi chahiye.
+      PG ke paas success record par bank ke paas nahi = settlement not received.
+    direction: "pg_success AND bank_does_not_have → recon break → investigate"
+    test_assertion: >
+      PG SUCCESS txns ka set ⊆ Bank MIS records.
+
+  - id: RC-06
+    name: rapid_recon_before_golive
+    severity: P0
+    rule: >
+      Go-live se pehle rapid recon set up hona zaroori hai.
+      Alternative: <10 txns/day limit + Finance team explicit callout.
+    purpose: "Settlement mismatch minutes mein pakdo — next day nahi"
+    rollout_gate: "Phase 0 pre-flight mein mandatory"
+
+  - id: RC-07
+    name: recon_covers_forward_and_refund
+    severity: P0
+    rule: >
+      Recon setup sirf forward transactions ke liye nahi — refunds ke liye bhi mandatory.
+    test_assertion: "Refund recon rows forward recon se independent track hote hain"
+
+# ─────────────────────────────────────────────────────────────
+# Rollout gates
+# ─────────────────────────────────────────────────────────────
+
+rollout_gates:
+  phase_1_controlled:
+    max_transactions: 10
+    checks:
+      - forward txn success → exactly 1 recon row
+      - refund success → exactly 1 recon row
+      - verify with Business Owner
+    sign_off_required: [Finance]
+
+  phase_2_ten_percent:
+    duration: 1_week
+    recon_run_days_minimum: 5_of_7
+    requirements:
+      - all_txns_reconciled: true
+      - all_refunds_reconciled: true
+      - bank_mis_no_orphan_txns: true
+    gate_to_100: finance_confirmation_required
+
+  phase_3_full:
+    prerequisite: finance_explicit_sign_off_on_phase_2_recon
+
+# ─────────────────────────────────────────────────────────────
+# Test scenarios
+# ─────────────────────────────────────────────────────────────
+
+test_scenario_matrix:
+  row_count:
+    - success_txn → exactly 1 recon row
+    - success_refund → exactly 1 recon row
+    - failed_txn → 0 recon rows
+    - pending_txn → 0 recon rows (until resolved)
+
+  direction_check:
+    - bank_extra_record → recon break detected
+    - pg_success_not_in_bank → recon break detected
+
+  rapid_recon:
+    - settlement_mismatch_caught_within_minutes_by_rapid_recon
+
+  idempotency:
+    - recon run multiple times on same data → idempotent result

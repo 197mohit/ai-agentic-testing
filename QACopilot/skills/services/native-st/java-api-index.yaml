@@ -1,0 +1,37 @@
+service: native-st
+
+entries:
+  - java_class: InitTxnDTO.Builder
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setRequestType
+    signature: "Builder setRequestType(String requestType)"
+    description: "Set requestType='NATIVE_ST' to enable stock trading scenario. MANDATORY."
+    compile_success_weight: 1.0
+
+  - java_class: OrderFactory.Native
+    package: com.paytm.dto
+    method_name: build
+    signature: "OrderDTO build()"
+    description: "Build native order. Constructor: Native(MerchantType, orderId, txnToken, PayMethodType). For saved card: Native(MerchantType, orderId, txnToken, PaymentDTO, PayMethodType)."
+    compile_success_weight: 1.0
+
+  - java_class: CheckoutPage
+    package: com.paytm.pages
+    method_name: createNativeOrder
+    signature: "void createNativeOrder(OrderDTO orderDTO, Boolean isNativePlus)"
+    description: "Create native checkout order. isNativePlus=false for standard native, true for Native+ (UPI tests)."
+    compile_success_weight: 1.0
+
+  - java_class: SavedCardHelpers
+    package: com.paytm.apphelpers
+    method_name: saveCard_custId_mId
+    signature: "SaveCardResponseBase saveCard_custId_mId(String cardNumber, String custId, String mid, String expiry)"
+    description: "Save a card for custId+MID combination. expiry = expMonth + expYear."
+    compile_success_weight: 1.0
+
+  - java_class: FetchPaymentOption
+    package: com.paytm.api.nativeAPI
+    method_name: execute
+    signature: "Response execute()"
+    description: "Execute FetchPaymentOption to verify card/instrument eligibility. resultCode '0000' = success."
+    compile_success_weight: 1.0

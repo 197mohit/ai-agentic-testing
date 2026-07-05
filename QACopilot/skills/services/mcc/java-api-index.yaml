@@ -1,0 +1,79 @@
+service: mcc
+
+entries:
+  - java_class: InitTxnDTO.Builder
+    package: com.paytm.dto.NativeDTO.InitTxn
+    method_name: setCurrency
+    signature: "Builder setCurrency(String currency)"
+    description: "Set foreign currency for MCC flow. E.g. setCurrency('USD'). MANDATORY to trigger MCC."
+    compile_success_weight: 1.0
+
+  - java_class: PGPHelpers
+    package: com.paytm.apphelpers
+    method_name: isCheckoutJsV5FPOCalled
+    signature: "static JsonPath isCheckoutJsV5FPOCalled(String orderId)"
+    description: "Verify FPO was called and return FPO JsonPath. Use to assert body.mccPaymentInfo fields."
+    compile_success_weight: 1.0
+
+  - java_class: PGPHelpers
+    package: com.paytm.apphelpers
+    method_name: Base64Decode
+    signature: "static String Base64Decode(String encoded)"
+    description: "Decode Base64 string. Use to decode passThroughExtendInfo and extendInfo in MCC_ADD_COLLECT logs."
+    compile_success_weight: 1.0
+
+  - java_class: WalletHelpers
+    package: com.paytm.apphelpers
+    method_name: setWalletType
+    signature: "static void setWalletType(String custId, String walletType)"
+    description: "Set wallet type for user. MCC_ADD_COLLECT: 'PAYTM_PRIME_WALLET' (FULLKYC) or 'PAYTM_BASIC_PLUS' (MINKYC). Call BEFORE modifyBalance."
+    compile_success_weight: 1.0
+
+  - java_class: WalletHelpers
+    package: com.paytm.apphelpers
+    method_name: modifyBalance
+    signature: "static void modifyBalance(User user, Double amount)"
+    description: "Set wallet balance for user. For AddNPay: set txnAmount - 1.00 (shortfall triggers UPI collect)"
+    compile_success_weight: 1.0
+
+  - java_class: WalletHelpers
+    package: com.paytm.apphelpers
+    method_name: validateBalance
+    signature: "static void validateBalance(User user, Double expectedBalance)"
+    description: "Assert wallet balance after transaction. For MCC_ADD_COLLECT success: validateBalance(user, 0.00)"
+    compile_success_weight: 1.0
+
+  - java_class: CashierPage
+    package: com.paytm.pages
+    method_name: USDCurrency
+    signature: "CashierPage USDCurrency()"
+    description: "Select USD currency on cashier page for MCC UI flow"
+    compile_success_weight: 1.0
+
+  - java_class: CashierPage
+    package: com.paytm.pages
+    method_name: iButton_ConvFeeAmount
+    signature: "CashierPage iButton_ConvFeeAmount()"
+    description: "Click info button to reveal conversion fee details on MCC cashier page"
+    compile_success_weight: 1.0
+
+  - java_class: CashierPage
+    package: com.paytm.pages
+    method_name: chargeFeeAmtAtPG
+    signature: "String chargeFeeAmtAtPG()"
+    description: "Get displayed PG charge fee amount on cashier page"
+    compile_success_weight: 1.0
+
+  - java_class: OrderFactory.AddnPay
+    package: com.paytm.dto
+    method_name: build
+    signature: "OrderDTO build()"
+    description: "Build AddnPay order for MCC_ADD_COLLECT. Constructor: AddnPay(MerchantType, theme, user). Use ADDNPAY_MCC_ADDMONEY merchant."
+    compile_success_weight: 1.0
+
+  - java_class: LogsValidationHelper
+    package: com.paytm.apphelpers
+    method_name: verifyLogsOnPod
+    signature: "static String verifyLogsOnPod(String service, String orderId, String searchKey)"
+    description: "Fetch pod logs for orderId with searchKey. Use for MCC log checks (theia_facade for ACQUIRING_* + FxEngine, instaproxy for UPI collect)"
+    compile_success_weight: 1.0

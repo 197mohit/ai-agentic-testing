@@ -1,0 +1,369 @@
+# ICICI Net Banking — instaproxy QC API, standard UI checkout, PCF NB. Keyword-driven; no service restriction.
+
+id: icici_nb
+family: netbanking
+title: ICICI Net Banking — instaproxy QC, standard UI checkout, PCF NB
+priority: 30
+min_keyword_hits: 2
+match_services: []
+match_keywords:
+  - ICICI
+  - ICICINB
+  - ICICI CORP
+  - CORPORATE NB
+  - ICICI NB
+  - Quick Checkout
+  - QuickCheckout
+  - QC=Y
+  - FEDID
+  - TOKEN
+  - QCSTATUS
+  - ICICICorporateNBQC
+  - icicicorpnbqc
+  - Net Banking
+  - PPBL_NB_PCF
+  - NETBANK_PCF
+  - tabNetBanking
+  - dropdownNB
+  - setBankName
+reference_classes_for_examples:
+  - InstaproxyValidation
+  - InstaproxyCorporateNBQCTests
+  - BankResponseServiceCoverageTest
+  - NBPG2
+  - PGOnly
+  - AddNPay
+prompt_body: |
+  ## PROVIDER PACK: ICICI NET BANKING (including Quick Checkout / QC flows)
+
+  ---
+
+  ### Constants
+  - ProcessTxnV1 channel: `Constants.Bank.ICICI`
+  - ResponsePage bank name: `Constants.Bank.ICICINB` (NB-specific)
+  - TxnStatus gateway: `Constants.Gateway.ICICI`
+  - ResponsePage / TxnStatus payment mode: `"NB"`
+  - ProcessTxnV1 payment mode: `"NET_BANKING"` (full string)
+  - BankResponseService PAYMENTMODE param: `"NB"`
+
+  ---
+
+  ### CRITICAL: ResponsePage.waitUntilLoads() returns void — NEVER chain it
+
+  ```java
+  // CORRECT
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  responsePage.validatePaymentMode("NB");
+  responsePage.validateGatewayName(Constants.Bank.ICICI.toString());
+  responsePage.validateBankName(Constants.Bank.ICICINB.toString());
+  responsePage.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString());
+  responsePage.validateRespCode(Constants.ResponseCode.TXN_SUCCESS.getRespCode());
+  responsePage.assertAll();
+
+  // ILLEGAL — waitUntilLoads() returns void
+  // new ResponsePage().waitUntilLoads().validatePaymentMode("NB"); // COMPILE ERROR
+  ```
+
+  ---
+
+  ### ICICI Corp NB Quick Checkout — ExtendInfo setup
+
+  `setExtendInfo()` takes an `ExtendInfo` object, NOT a String.
+  `ExtendInfo.setAdditionalInfo()` returns **void** — cannot be chained.
+
+  ```java
+  // CORRECT
+  ExtendInfo extendInfo = new ExtendInfo();
+  extendInfo.setAdditionalInfo("MD=QCOR&QC=Y&REG=REG_REGISTRATION");
+  builder.setExtendInfo(extendInfo);
+
+  // ILLEGAL — setAdditionalInfo returns void
+  // builder.setExtendInfo(new ExtendInfo().setAdditionalInfo("...")); // COMPILE ERROR
+  // builder.setExtendInfo("MD=QCOR&QC=Y"); // COMPILE ERROR — expects ExtendInfo not String
+  ```
+
+  QC extendInfo param sets by flow:
+
+  | Flow | setAdditionalInfo value |
+  |------|------------------------|
+  | Registration | `"MD=QCOR&QC=Y&REG=REG_REGISTRATION"` |
+  | Subsequent — bank OTP | `"MD=QCO&QC=Y&REG=REG_SUBSEQUENT&FEDID=" + mockFedId + "&TOKEN=" + mockToken` |
+  | Subsequent — merchant OTP gen | `"MD=QCOTG&QC=Y&PAYER_MOBILE_NO=" + mockMobile` |
+  | Subsequent — merchant OTP validate | `"MD=QCOTV&QC=Y&OTP=" + otp` |
+  | Status query with QC | `"MD=SQ&QC=Y"` |
+
+  Use hardcoded sentinels for test data (real UAT credentials not available):
+  ```java
+  String mockFedId  = "MOCK_FED_ID_TEST";
+  String mockToken  = "MOCK_TOKEN_TEST";
+  String mockMobile = "9999999999";
+  ```
+
+  ---
+
+  ### ICICI Corp NB QC — full registration test pattern
+
+  ```java
+  User user = userManager.getForRead(Label.UPIPG2FF4JCONFIGUSER);
+  String orderId = LocalConfig.ENV_NAME + "_" + CommonHelpers.generateOrderId();
+
+  InitTxnDTO initTxnDTO = new InitTxnDTO.Builder(user.ssoToken(), Constants.MerchantType.UPIPUSHPG2)
+          .setOrderId(orderId).build();
+  InitTxnResponseDTO initTxnResponse = InitTxn.executeInitTxn(initTxnDTO);
+
+  Validate_FetchPayInstrument(initTxnResponse.getBody().getTxnToken(), initTxnDTO, "NET_BANKING", "false");
+
+  ExtendInfo qcExtendInfo = new ExtendInfo();
+  qcExtendInfo.setAdditionalInfo("MD=QCOR&QC=Y&REG=REG_REGISTRATION");
+
+  ProcessTxnV1Request processTxnV1Request = new ProcessTxnV1Request.Builder(
+          Constants.MerchantType.UPIPUSHPG2.getId(),
+          initTxnResponse.getBody().getTxnToken(),
+          orderId, "PTM" + orderId)
+          .setPaymentMode("NET_BANKING")
+          .setChannelCode(Constants.Bank.ICICI.toString())
+          .setAuthMode("USRPWD").setMpin("1234")
+          .setExtendInfo(qcExtendInfo).build();
+  ProcessTxnV1Response ptcResponse = NativeHelpers.executeProcessTxnV1(processTxnV1Request);
+  assertPTCCommonResponse(ptcResponse);
+  NativeHelpers.submitJsonFormInBrowser(ptcResponse.toString());
+
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  responsePage.validatePaymentMode("NB");
+  responsePage.validateGatewayName(Constants.Bank.ICICI.toString());
+  responsePage.validateBankName(Constants.Bank.ICICINB.toString());
+  responsePage.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString());
+  responsePage.validateRespCode(Constants.ResponseCode.TXN_SUCCESS.getRespCode());
+  responsePage.assertAll();
+
+  TxnStatus txnStatus = new TxnStatus(initTxnDTO.getBody().getMid(), orderId);
+  txnStatus.executeUntilNotPending();
+  txnStatus.validateGatewayName(Constants.Gateway.ICICI.toString())
+           .validatePaymentMode("NB")
+           .validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString())
+           .AssertAll();
+  ```
+
+  ---
+
+  ### BankResponseService QC callback — with QC fields
+
+  ```java
+  Map<String, String> params = new HashMap<>();
+  params.put("ORDERID", orderId);           // ESN = orderId for QC
+  params.put("UDF_1", orderId);
+  params.put("PAYMENTMODE", "NB");
+  params.put("STATUS", "TXN_SUCCESS");
+  params.put("TXNAMOUNT", "1.00");
+  params.put("TXNID", UUID.randomUUID().toString());
+  params.put("MID", initTxnDTO.getBody().getMid());
+  params.put("CURRENCY", "INR");
+  params.put("BANKNAME", "ICICI");
+  params.put("QCSTATUS", "SUCCESS");        // "FAILURE" for negative test
+  params.put("FEDID", "mockFedId123");
+  params.put("TOKEN", "mockToken456");
+
+  Response resp = BankResponseServiceAPI.postBankResponseGenericBankCode("ICICI", params);
+  softly.assertThat(resp.getStatusCode()).as("QC NB callback").isIn(200, 302, 500);
+
+  TxnStatus txnStatus = new TxnStatus(initTxnDTO.getBody().getMid(), orderId);
+  txnStatus.executeUntilNotPending();
+  txnStatus.validateStatus(Constants.TXNSTATUS.TXN_SUCCESS.toString())
+           .validateGatewayName(Constants.Gateway.ICICI.toString())
+           .validatePaymentMode("NB").AssertAll();
+  ```
+
+  For QCSTATUS=FAILURE: `params.put("STATUS", "TXN_FAILURE")`, `params.put("QCSTATUS", "FAILURE")`,
+  then assert `txnStatus.validateStatus(Constants.TXNSTATUS.TXN_FAILURE.toString())`.
+
+  ---
+
+  ### CRITICAL: S2S Callback — ORDERID = ESN, NOT orderId
+
+  For standard S2S callback (non-QC flow), `ORDERID` param must be the
+  `externalSerialNo` (ESN) returned by the bank — NOT the pgp `orderId`.
+  `orderId` goes in `UDF_1`.
+
+  This is a known test bug source: using `orderId` as `ORDERID` in S2S callback
+  causes callback validation failure because the gateway expects ESN.
+
+  ```java
+  String esn = /* externalSerialNo from bank response */;
+  params.put("ORDERID", esn);      // ESN — NOT orderId
+  params.put("UDF_1", orderId);    // orderId goes here
+  params.put("PAYMENTMODE", "NB");
+  params.put("STATUS", "TXN_SUCCESS");
+  params.put("BANKNAME", "ICICI");
+  ```
+
+  **QC flow is different:** For Quick Checkout (QC=Y), `ORDERID = orderId`
+  (as shown in the BankResponseService QC callback section above).
+
+  | Flow | ORDERID value | UDF_1 value |
+  |---|---|---|
+  | S2S callback (standard) | `externalSerialNo` (ESN) | `orderId` |
+  | QC callback | `orderId` | `orderId` |
+
+  ---
+
+  ### QC log assertion patterns
+
+  ```java
+  String logs = LogsValidationHelper.verifyLogsOnPod(
+          PG2LogsValidationHelper.setEnvService.instaproxy, orderId);
+
+  softly.assertThat(logs).as("QC flag").contains("QC=Y");
+  softly.assertThat(logs).as("REG param").contains("REG=REG_REGISTRATION");
+  softly.assertThat(logs).as("PRN orderId").contains("PRN=" + orderId + "&");
+  softly.assertThat(logs).as("FEDID not leaked").doesNotContain("FEDID=");
+  softly.assertThat(logs).as("TOKEN not leaked").doesNotContain("TOKEN=");
+
+  // HTML template check
+  softly.assertThat(DriverManager.getDriver().getPageSource())
+        .as("QC HTML template").contains("icicicorpnbqc.html");
+  ```
+
+  ---
+
+  ### Instance helper methods — add to test class body
+
+  These are NOT static methods on NativeHelpers. Copy into the test class.
+
+  ```java
+  public JsonPath Validate_FetchPayInstrument(String txnToken, InitTxnDTO initTxnDTO,
+          String payMethod, String status) {
+      FetchPaymentOptionsDTO fetchPaymentOptionsDTO = new FetchPaymentOptionsDTO.Builder(txnToken).build();
+      FetchPaymentOption fetchPaymentOption = new FetchPaymentOption(
+              initTxnDTO.getBody().getMid(), initTxnDTO.orderFromBody(), fetchPaymentOptionsDTO);
+      JsonPath fetchPaymentOptionsJson = fetchPaymentOption.execute().jsonPath();
+      Assertions.assertThat(fetchPaymentOptionsJson.getString("body.resultInfo.resultCode")).isEqualTo("0000");
+      return fetchPaymentOptionsJson;
+  }
+
+  public void assertPTCCommonResponse(ProcessTxnV1Response ptcResponse) {
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getPageType()).isEqualTo("redirect");
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getRedirectForm().getActionUrl()).isNotNull();
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getRedirectForm().getMethod()).isEqualTo("post");
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getRedirectForm().getType()).isEqualTo("redirect");
+      Assertions.assertThat(ptcResponse.getBody().getBankForm().getRedirectForm().getContent()).isNotNull();
+  }
+  ```
+
+  Required imports for helper methods:
+  ```
+  com.paytm.api.nativeAPI.FetchPaymentOption
+  com.paytm.dto.NativeDTO.FetchPaymentOptionsDTO.FetchPaymentOptionsDTO
+  io.restassured.path.json.JsonPath
+  org.assertj.core.api.Assertions
+  com.paytm.dto.processTransactionV1.ExtendInfo
+  ```
+
+  ---
+
+  ### Standard UI Checkout — ICICI NB (generic PG)
+
+  **MerchantType:** `MerchantType.PGOnly` | **OrderFactory:** `OrderFactory.PGOnly`
+
+  ```java
+  User user = userManager.getForWrite(Label.LOGIN);
+  OrderDTO orderDTO = new OrderFactory.PGOnly(MerchantType.PGOnly, theme)
+          .setTXN_AMOUNT("10").build();
+  checkoutPage.createOrder(orderDTO);
+  CashierPage cashierPage = CashierPageFactory.getCashierPage(theme);
+  cashierPage.payBy(PayMode.NB, new PaymentDTO().setBankName("ICICI Bank"));
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  responsePage.validatePaymentMode("NB").validateRespCode("01")
+          .validateStatus("TXN_SUCCESS").assertAll();
+  TxnStatus txnStatus = new TxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+  txnStatus.executeUntilNotPending();
+  txnStatus.validateGatewayName(Gateway.ICICI.toString())
+           .validateBankName(Bank.ICICINB.toString())
+           .validatePaymentMode("NB").validateStatus("TXN_SUCCESS").AssertAll();
+  ```
+
+  Notes:
+  - `setBankName("ICICI Bank")` — full name with space; `"ICICI"` also accepted but "ICICI Bank" is preferred in newer tests.
+  - ResponsePage: `validateGatewayName("ICICI")` — string literal (NOT `Gateway.ICICI.toString()`).
+  - TxnStatus: `validateGatewayName(Gateway.ICICI.toString())` and `validateBankName(Bank.ICICINB.toString())`.
+
+  ---
+
+  ### PCF ICICI NB — UI checkout (PPBL_NB_PCF)
+
+  **MerchantType:** `MerchantType.PPBL_NB_PCF` | **OrderFactory:** `OrderFactory.Hybrid`
+
+  PCF NB uses tab + dropdown + pay button — **NOT** `payBy(PayMode.NB, ...)`.
+
+  ```java
+  User user = userManager.getForWrite(Label.LOGIN);
+  OrderDTO orderDTO = new OrderFactory.Hybrid(MerchantType.PPBL_NB_PCF, theme, user)
+          .setTXN_AMOUNT("10").build();
+  checkoutPage.createOrder(orderDTO);
+  CashierPage cashierPage = CashierPageFactory.getCashierPage(theme);
+  cashierPage.tabNetBanking().click();
+  cashierPage.dropdownNB().selectByValue("ICICI");
+  cashierPage.buttonPGPayNow().click();
+  ResponsePage responsePage = new ResponsePage();
+  responsePage.waitUntilLoads();
+  responsePage.validatePaymentMode("NB").validateGatewayName("ICICI")
+          .validateStatus("TXN_SUCCESS").assertAll();
+  TxnStatus txnStatus = new TxnStatus(orderDTO.getMID(), orderDTO.getORDER_ID());
+  txnStatus.executeUntilNotPending();
+  txnStatus.validateGatewayName(Gateway.ICICI.toString())
+           .validateBankName(Bank.ICICINB.toString())
+           .validatePaymentMode("NB").AssertAll();
+  ```
+
+  Notes:
+  - `OrderFactory.Hybrid` takes 3 args: `(MerchantType, theme, user)` — not 2.
+  - `dropdownNB().selectByValue("ICICI")` — value is `"ICICI"` without space.
+  - ResponsePage: `validateGatewayName("ICICI")` — string literal, same as standard NB.
+
+  ---
+
+  ### MerchantType selection for NB flows
+
+  | Scenario | MerchantType | OrderFactory | Cashier flow |
+  |----------|-------------|--------------|--------------|
+  | Generic NB (standard) | `MerchantType.PGOnly` | `OrderFactory.PGOnly` | `payBy(PayMode.NB, new PaymentDTO().setBankName("ICICI Bank"))` |
+  | PCF ICICI NB | `MerchantType.PPBL_NB_PCF` | `OrderFactory.Hybrid` | `tabNetBanking().click()` + `dropdownNB().selectByValue("ICICI")` + `buttonPGPayNow().click()` |
+  | Generic PCF NB | `MerchantType.NETBANK_PCF` | `OrderFactory.PGOnly` | `payBy(PayMode.NB, new PaymentDTO().setBankName(...))` |
+
+  ---
+
+  ### Forbidden patterns — will cause compile error
+
+  | Pattern | Why | Fix |
+  |---------|-----|-----|
+  | `.waitUntilLoads().validatePaymentMode(...)` | waitUntilLoads() returns void | Separate lines on a variable |
+  | `new ExtendInfo().setAdditionalInfo(...)` as expression | setAdditionalInfo returns void | Two separate statements |
+  | `builder.setExtendInfo("string")` | expects ExtendInfo object | Create ExtendInfo, setAdditionalInfo, pass object |
+  | `NativeHelpers.Validate_FetchPayInstrument(...)` | not a static method on NativeHelpers | Instance method — call as `this.Validate_FetchPayInstrument(...)` |
+  | `NativeHelpers.assertPTCCommonResponse(...)` | not a static method on NativeHelpers | Instance method — call as `assertPTCCommonResponse(...)` |
+  | `user.getLoginId()` | method does not exist on User | Use `user.mobNo()` |
+  | `cashierPage.payBy(PayMode.NB, ...)` with PPBL_NB_PCF merchant | Wrong cashier flow for PCF NB | Use `tabNetBanking().click()` + `dropdownNB().selectByValue("ICICI")` + `buttonPGPayNow().click()` |
+  | `OrderFactory.Hybrid(MerchantType.PGOnly, ...)` | Hybrid requires PCF merchant type | Use `OrderFactory.PGOnly` for generic NB |
+  | `setBankName("ICICI")` without space for standard NB | Prefer full name | Use `setBankName("ICICI Bank")` |
+
+  ---
+
+  ### Assertion checklist
+
+  - [ ] `waitUntilLoads()` on variable, validate/assertAll on same variable — never chained
+  - [ ] `ExtendInfo` created in two steps: `new ExtendInfo()` then `.setAdditionalInfo(...)` on next line
+  - [ ] `Validate_FetchPayInstrument` and `assertPTCCommonResponse` added as instance methods to the class
+  - [ ] Subsequent payment uses hardcoded `mockFedId`/`mockToken` sentinels
+  - [ ] **S2S callback (non-QC):** `ORDERID` = `externalSerialNo` (ESN), NOT `orderId` — `orderId` goes in `UDF_1`
+  - [ ] QC BankResponseService callback includes `QCSTATUS`, `FEDID`, `TOKEN`
+  - [ ] BankResponseService status: `.isIn(200, 302, 500)` not `.isEqualTo(200)`
+  - [ ] `validateBankName` uses `Constants.Bank.ICICINB` for ICICI NB UI path
+  - [ ] `validateGatewayName` on TxnStatus uses `Constants.Gateway.ICICI`
+  - [ ] `softly.assertAll()` as final statement in all methods using SoftAssertions
+  - [ ] `user.mobNo()` — not `user.getLoginId()`
+  - [ ] **Standard NB:** `payBy(PayMode.NB, new PaymentDTO().setBankName("ICICI Bank"))` — full bank name with space
+  - [ ] **PCF NB:** `tabNetBanking().click()` → `dropdownNB().selectByValue("ICICI")` → `buttonPGPayNow().click()` — never `payBy(PayMode.NB, ...)` for PCF
+  - [ ] **PCF NB:** `OrderFactory.Hybrid(MerchantType.PPBL_NB_PCF, theme, user)` — 3-arg Hybrid; `MerchantType.PGOnly` only for standard NB
+  - [ ] ResponsePage: `validateGatewayName("ICICI")` is a string literal — `Gateway.ICICI.toString()` is for TxnStatus only

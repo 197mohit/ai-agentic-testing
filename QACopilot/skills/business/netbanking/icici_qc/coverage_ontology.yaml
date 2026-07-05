@@ -1,0 +1,264 @@
+# Coverage Ontology — ICICI Quick Checkout NB
+#
+# QC NB ka dimensional coverage model.
+# Agents is file se coverage gaps identify karte hain.
+#
+# Runtime usage:
+#   QAPlanAgent: test plan banate waqt missing coverage dimensions identify kare
+#   ContextTestAgent: minimum_required check ke liye
+#
+# Retrieval keys: coverage, QC coverage, ontology, test coverage, ICICI NB coverage
+
+domain: netbanking
+subdomain: icici_qc
+artifact: coverage_ontology
+version: "1.0"
+retrieval_keys:
+  - QC coverage
+  - coverage ontology
+  - ICICI NB coverage
+  - Quick Checkout coverage
+  - test coverage QC
+  - instaproxy coverage
+
+# ─────────────────────────────────────────────────────────────
+# Coverage dimensions
+# ─────────────────────────────────────────────────────────────
+
+dimensions:
+
+  # ── Registration flow ─────────────────────────────────────────────────────
+
+  registration:
+    happy_path_success:
+      priority: P0
+      description: "QC=Y + REG=N + valid params → QCSTATUS=Y + FEDID + TOKEN in response"
+
+    registration_failure:
+      priority: P0
+      description: "Bank-side failure → QCSTATUS=N → FEDID + TOKEN absent in response"
+
+    fedid_token_absent_on_failure:
+      priority: P0
+      description: "Verify FEDID and TOKEN are NOT present when QCSTATUS=N"
+
+    qc_flag_N_treated_as_normal:
+      priority: P0
+      description: "QC=N → no registration, normal NB flow"
+
+    reg_flag_invalid_treated_as_normal:
+      priority: P1
+      description: "REG=X (not N) → normal NB"
+
+    missing_spid_fallback:
+      priority: P0
+      description: "Missing SPID → treated as normal NB (no QC registration)"
+
+    missing_optional_params:
+      priority: P1
+      description: "SESID/DEVID/CUSTID missing → should not break registration"
+
+    cg_flag_bid_control:
+      priority: P1
+      description: "CG=Y → BID in response; CG=N → no BID"
+
+  # ── Subsequent OTP on Bank Page ──────────────────────────────────────────
+
+  subsequent_otp_bank_page:
+    happy_path_success:
+      priority: P0
+      description: "REG=Y + valid FEDID + TOKEN → QC payment page shown, QCSTATUS=Y"
+
+    invalid_fedid_silent_fallback:
+      priority: P0
+      description: "Invalid FEDID → SILENT fallback to normal auth screen (no error)"
+
+    invalid_token_silent_fallback:
+      priority: P0
+      description: "Invalid TOKEN → SILENT fallback"
+
+    bank_disabled_qc_silent_fallback:
+      priority: P0
+      description: "QC disabled by bank → silent fallback, normal NB"
+
+    customer_disabled_qc_silent_fallback:
+      priority: P0
+      description: "Customer disabled QC → silent fallback"
+
+    merchant_not_enabled_silent_fallback:
+      priority: P0
+      description: "Merchant not enabled → silent fallback"
+
+    missing_spid_silent_fallback:
+      priority: P0
+      description: "SPID missing in subsequent → silent fallback"
+
+  # ── Subsequent OTP on Merchant Page ──────────────────────────────────────
+
+  subsequent_otp_merchant_page_qco:
+    happy_path_otp_generated:
+      priority: P0
+      description: "MD=QCO + valid FEDID + TOKEN → STATUS=SUCCESS + TRANID"
+
+    bank_disabled_explicit_error:
+      priority: P0
+      description: "QC disabled by bank → STATUS=FAILED (NOT silent fallback)"
+
+    customer_disabled_explicit_error:
+      priority: P0
+      description: "Customer disabled → explicit error (NOT silent fallback)"
+
+    merchant_not_enabled_explicit_error:
+      priority: P0
+      description: "Merchant not enabled → explicit error"
+
+    missing_spid_explicit_error:
+      priority: P0
+      description: "SPID missing → explicit error"
+
+    invalid_fedid_explicit_error:
+      priority: P0
+      description: "Invalid FEDID → explicit error"
+
+    tranid_in_response:
+      priority: P0
+      description: "SUCCESS response must contain TRANID"
+
+  subsequent_otp_merchant_page_qcp:
+    happy_path_payment_success:
+      priority: P0
+      description: "MD=QCP + correct FEDID + TOKEN + TRANID + OTP → STATUS=SUCCESS + BID"
+
+    wrong_tranid_failure:
+      priority: P0
+      description: "Wrong TRANID → STATUS=FAILED"
+
+    wrong_otp_failure:
+      priority: P0
+      description: "Wrong OTP → STATUS=FAILED"
+
+    expired_tranid:
+      priority: P1
+      description: "Reuse or stale TRANID → failure"
+
+    bid_in_success_response:
+      priority: P0
+      description: "SUCCESS response must contain BID (bank payment reference)"
+
+  # ── Fallback asymmetry ────────────────────────────────────────────────────
+
+  fallback_asymmetry:
+    same_trigger_bank_page_silent_merchant_page_error:
+      priority: P0
+      description: >
+        Same condition (e.g., QC disabled) → bank page: silent fallback; merchant page: explicit error.
+        MINIMUM 1 test pair per trigger condition.
+      see: fallback_rules.yaml
+
+  # ── Security ──────────────────────────────────────────────────────────────
+
+  security:
+    fedid_not_in_logs:
+      priority: P0
+      description: "FEDID value must not appear in any log"
+      see: payment_invariants.yaml#QCI-03
+
+    token_not_in_logs:
+      priority: P1
+      description: "TOKEN value must not appear in logs"
+
+    fedid_from_verify_not_callback:
+      priority: P0
+      description: "FEDID used in subsequent txn must come from Verify URL, not callback"
+
+  # ── Verification ─────────────────────────────────────────────────────────
+
+  verification:
+    verify_called_after_registration:
+      priority: P0
+      description: "MD=V + QC=Y called after registration txn"
+
+    verify_called_after_subsequent:
+      priority: P0
+      description: "MD=V called after subsequent QC payment"
+
+    verify_response_qcstatus_y_has_fedid_token:
+      priority: P0
+      description: "QCSTATUS=Y in verify response → FEDID + TOKEN present"
+
+    verify_response_qcstatus_n_no_fedid_token:
+      priority: P0
+      description: "QCSTATUS=N in verify response → FEDID + TOKEN absent"
+
+  # ── Parameter validation ─────────────────────────────────────────────────
+
+  parameter_validation:
+    spid_missing_per_mode:
+      priority: P0
+      description: "Missing SPID: bank page = silent fallback; merchant page = explicit error"
+
+    tranid_state_dependency:
+      priority: P0
+      description: "QCP TRANID must come from QCO response"
+
+    qcstatus_N_fedid_absent:
+      priority: P0
+      description: "Failed registration → FEDID absent in response AND verify"
+
+# ─────────────────────────────────────────────────────────────
+# Coverage rules — minimum required per trigger
+# ─────────────────────────────────────────────────────────────
+
+coverage_rules:
+
+  - name: "Minimum for any ICICI QC NB Jira"
+    trigger: "Jira mentions Quick Checkout OR QC OR ICICI NB OR instaproxy OR FEDID OR QCSTATUS"
+    minimum_required:
+      - registration.happy_path_success
+      - registration.fedid_token_absent_on_failure
+      - subsequent_otp_bank_page.invalid_fedid_silent_fallback
+      - subsequent_otp_merchant_page_qco.bank_disabled_explicit_error
+      - fallback_asymmetry.same_trigger_bank_page_silent_merchant_page_error
+      - security.fedid_not_in_logs
+      - verification.verify_called_after_registration
+      - verification.verify_response_qcstatus_n_no_fedid_token
+
+  - name: "OTP on Merchant Page Jira"
+    trigger: "Jira mentions QCO OR QCP OR OTP merchant page OR TRANID"
+    minimum_required:
+      - subsequent_otp_merchant_page_qco.happy_path_otp_generated
+      - subsequent_otp_merchant_page_qco.bank_disabled_explicit_error
+      - subsequent_otp_merchant_page_qco.missing_spid_explicit_error
+      - subsequent_otp_merchant_page_qco.tranid_in_response
+      - subsequent_otp_merchant_page_qcp.happy_path_payment_success
+      - subsequent_otp_merchant_page_qcp.wrong_tranid_failure
+      - subsequent_otp_merchant_page_qcp.wrong_otp_failure
+      - subsequent_otp_merchant_page_qcp.bid_in_success_response
+      - fallback_asymmetry.same_trigger_bank_page_silent_merchant_page_error
+
+  - name: "Registration-related Jira"
+    trigger: "Jira mentions registration OR REG_REGISTRATION OR FEDID generation"
+    minimum_required:
+      - registration.happy_path_success
+      - registration.registration_failure
+      - registration.fedid_token_absent_on_failure
+      - registration.missing_spid_fallback
+      - verification.verify_response_qcstatus_y_has_fedid_token
+      - verification.verify_response_qcstatus_n_no_fedid_token
+      - security.fedid_not_in_logs
+
+  - name: "SPID-related Jira"
+    trigger: "Jira mentions SPID OR sub-merchant"
+    minimum_required:
+      - registration.missing_spid_fallback
+      - subsequent_otp_bank_page.missing_spid_silent_fallback
+      - subsequent_otp_merchant_page_qco.missing_spid_explicit_error
+      - fallback_asymmetry.same_trigger_bank_page_silent_merchant_page_error
+
+  # Also update existing insta coverage_ontology trigger
+  existing_insta_ontology_gap:
+    note: >
+      insta/coverage_ontology.yaml ka QC trigger narrow hai.
+      Current: "QC ya QuickCheckout ya FEDID"
+      Needed: + "ICICI NB" + "netbanking" + "instaproxy" + "SPID" + "REG_REGISTRATION"
+    action: "insta/coverage_ontology.yaml update karo — consent le ke"
