@@ -1,2 +1,32 @@
-# ai-agentic-testing
-An AI-powered testing framework leveraging LangChain, LangGraph, RAG, and LLMs to automate test generation, bug analysis, and intelligent quality engineering workflows.
+# 🤖 AI Agentic Testing
+
+AI-powered automation framework for intelligent software testing.
+
+## Features
+
+- Requirement Analysis
+- Test Case Generation
+- API Test Generation
+- Bug Root Cause Analysis
+- Regression Impact Analysis
+- Test Data Generation
+- AI Report Generation
+
+## Tech Stack
+
+- LangChain
+- LangGraph
+- Hugging Face
+- Elasticsearch
+- Python
+- OpenAI APIs
+
+## Architecture
+
+(Add diagram)
+
+## Future Roadmap
+
+- MCP
+- Multi-Agent Workflows
+- Self-Healing Automation
